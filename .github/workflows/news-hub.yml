@@ -8,6 +8,11 @@
 # GitHub runs the schedule as whoever last changed the cron line below. Change
 # it through GitHub (the website or the API) from the owner's account, never
 # in a commit whose author isn't a GitHub account, or scheduled runs stop.
+#
+# Relay: GitHub's scheduler doesn't always start this workflow, so each run
+# also starts the next one about 15 minutes after it began. To stop the relay,
+# set the repository variable NEWS_RELAY to "off" (Settings > Secrets and
+# variables > Actions > Variables); to restart it, run the workflow once by hand.
 
 name: News Bell
 
@@ -31,6 +36,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write                # the relay: a run starts the next one
 
 concurrency:
   group: news-hub
@@ -47,6 +53,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - name: Note the start time (for the relay)
+        run: echo "RUN_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -133,3 +142,14 @@ jobs:
       - id: deploy
         if: steps.pages.outcome == 'success'
         uses: actions/deploy-pages@v4
+
+      # The relay: start the next run about 15 minutes after this one began. It
+      # waits its turn behind any run already going, so runs never overlap.
+      - name: Start the next run in about 15 minutes
+        if: always() && vars.NEWS_RELAY != 'off' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wait=$(( 900 - ($(date +%s) - RUN_START) ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+          gh workflow run news-hub.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f bulletin=false -f publish=true
