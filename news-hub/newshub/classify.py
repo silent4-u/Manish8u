@@ -113,7 +113,8 @@ def find_emergencies(items, cfg, lang="en"):
     e = cfg["emergency"]
     now = now_utc()
     fresh = [it for it in items.values()
-             if it.get("signal") and now - parse_time(it["published"]) <= timedelta(hours=e["max_age_hours"])]
+             if it.get("signal") and not it.get("undated")
+             and now - parse_time(it["published"]) <= timedelta(hours=e["max_age_hours"])]
     window = timedelta(hours=e["window_hours"])
     groups = []
     for it in sorted(fresh, key=lambda x: x["published"]):
@@ -137,12 +138,21 @@ def find_emergencies(items, cfg, lang="en"):
     return confirmed, pending
 
 
-def verified(items, hours, min_sources):
+def today(it, tz, now=None):
+    """Whether a story was published today, Nepal time, with a real date from its feed."""
+    if it.get("undated"):
+        return False
+    now = now or now_utc()
+    return parse_time(it["published"]).astimezone(tz).date() == now.astimezone(tz).date()
+
+
+def verified(items, hours, min_sources, tz=None):
     """Fresh news (not USGS/GDACS lines) that at least min_sources different outlets
     carry, grouped by event, newest first: [{"key", "stories", "sources"}]."""
     now = now_utc()
-    fresh = sorted((it for it in items.values() if not it.get("official")
-                    and now - parse_time(it["published"]) <= timedelta(hours=hours)), key=lambda x: x["published"])
+    fresh = sorted((it for it in items.values() if not it.get("official") and not it.get("undated")
+                    and now - parse_time(it["published"]) <= timedelta(hours=hours)
+                    and (tz is None or today(it, tz, now))), key=lambda x: x["published"])
     groups = []
     for it in fresh:
         for g in groups:

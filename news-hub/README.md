@@ -103,21 +103,37 @@ Limits:
 
 ### TikTok
 
+No computer setup is needed; the login runs on GitHub.
+
 1. At [developers.tiktok.com](https://developers.tiktok.com/), create an app
    with **Login Kit** and the **Content Posting API**.
 2. Add the scopes `user.info.basic`, `video.upload` and `video.publish`.
-3. Add the redirect URI `https://<user>.github.io/<repo>/auth.html`. The site
-   includes that page; it shows the login code.
-4. Run `python -m newshub auth tiktok`.
-5. Save these secrets: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
-   `TIKTOK_REFRESH_TOKEN`. The token lasts a year; run the helper again before then.
+3. Add the redirect URI from `publish.tiktok.redirect_uri` in `config.yaml`
+   (`https://silent4-u.github.io/Manish8u/auth.html`).
+4. While the app is in sandbox, add your TikTok account as a **target user**.
+5. Save the app's keys as the secrets `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET`.
+6. Log in:
+   1. Go to **Actions > TikTok login > Run workflow** and leave the box empty.
+      The log prints a login link.
+   2. Open the link, log in and allow access.
+   3. Copy the **whole address** of the page you land on. It may show 404;
+      that's fine.
+   4. Run the workflow again with that address in the box, within a few
+      minutes.
+
+   The login is stored encrypted with the client secret, renews itself on
+   each post, and lasts a year. To log in again, rerun the workflow.
+
+TikTok gets a short caption: the headlines, then "for details, see the News
+Bell page on Facebook" (`site.facebook`). TikTok captions can't hold the
+full stories, and their links aren't clickable.
 
 Choose a mode in `config.yaml`:
-- `mode: direct` posts at once. Until TikTok audits the app, those posts are
-  visible **only to you**. The audit checks how creators review posts, and a
-  fully automatic poster may not pass it.
-- `mode: draft` sends each video to the TikTok app's inbox, where you add
-  sounds or edits and tap post. It needs no audit.
+- **`mode: direct`** posts at once, with the caption. Until TikTok audits
+  the app, those posts are visible **only to you**. The audit checks how
+  creators review posts, and a fully automatic poster may not pass it.
+- **`mode: draft`** sends each video to the TikTok app's inbox, where you add
+  a caption and tap post. It needs no audit.
 
 ### Facebook Page and Instagram (Reels)
 
@@ -190,7 +206,8 @@ Set `video.voice.allow_robotic: true` to use the robotic espeak-ng voice instead
 | `emergency.mode` | `auto`: post confirmed alerts at once. `review`: send them to the admin Telegram chat for a person to check. |
 | `emergency.min_sources` | How many different sources must report an event before it is posted. |
 | `emergency.usgs_nepal_magnitude` | Quakes near Nepal at least this strong are alerted. |
-| `video.language` | `en` or `ne`: narration and on-screen text. Nepali needs Claude for translated headlines. |
+| `video.language` | `ne` (the default) or `en`: narration and on-screen text. Without Claude, a Nepali bulletin uses Nepali-language stories. |
+| `site.website` | `false` while there is no website: videos say "read the details in the post" and each post carries every story in full. Set `true` once GitHub Pages is on. |
 | `cards` | News cards: on/off, language, how many sources must confirm a story, spacing and daily limit. |
 | `video.voice` | Which voice narrates (Azure or Piper), its speed, and whether a robotic fallback is allowed. |
 | `video.formats` | `vertical` (Reels, Shorts, TikTok) and/or `horizontal` (1920×1080). |

@@ -21,6 +21,7 @@ import nepali_datetime
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from . import website
 from .site import bs_label
 from .tts import read_wav, speak
 
@@ -62,7 +63,7 @@ def font(size, bold=False, devanagari=False):
     return _fonts[key]
 
 
-LATIN_ONLY = set("·●•…—–‘’“”")
+LATIN_ONLY = set("·●•…—–‘’“”@#$%&*+=<>[]{}|~^_\\/")   # symbols the Nepali font lacks
 
 
 def runs(text):
@@ -228,8 +229,9 @@ class Renderer:
         put(d, (24, t + th / 2), lab, int(th * 0.42), True, anchor="lm")
         self.ticker_x0 = lw + 40
         d.rectangle([0, L["bottom"], W, self.H], fill=(5, 10, 24, 240))
-        put(d, (W / 2, (L["bottom"] + self.H) / 2), f'{site["base_url"].split("//")[-1].rstrip("/")}   ·   '
-            f'{self.cfg["video"]["handles"]}', int((self.H - L["bottom"]) * 0.28), fill=(200, 210, 230), anchor="mm")
+        where = website(self.cfg) or f'{site["name_ne"]}  ·  {site["name"]}'
+        put(d, (W / 2, (L["bottom"] + self.H) / 2), f'{where}   ·   {self.cfg["video"]["handles"]}',
+            int((self.H - L["bottom"]) * 0.28), fill=(200, 210, 230), anchor="mm")
         return img
 
     def make_ticker(self):
@@ -304,9 +306,13 @@ class Renderer:
         elif idx < total:
             lab = self.label("UP NEXT", "अर्को समाचार")
             text = clean_text(self.txt(self.stories[idx], "title"))
-        else:
+        elif website(self.cfg):
             lab = self.label("FULL STORIES", "पूरा समाचार")
-            text = self.cfg["site"]["base_url"].split("//")[-1].rstrip("/")
+            text = website(self.cfg)
+        else:
+            page = self.cfg["site"].get("facebook", self.cfg["site"]["name"])
+            lab = self.label("FULL DETAILS", "विस्तृत विवरण")
+            text = self.label(f"In the post, and on Facebook: {page}", f"पोस्टमा र फेसबुक पेज '{page}' मा")
         size, lines = fit(d, text, w - 48, (40, 32), 2)
         y1 = L["ticker"] - 36
         y0 = y1 - (100 + int(len(lines) * size * 1.3))
@@ -347,10 +353,13 @@ class Renderer:
         d = ImageDraw.Draw(img)
         site = self.cfg["site"]
         cy = self.H * 0.40
-        t1 = self.label("For more news", "थप समाचारका लागि")
+        if website(self.cfg):
+            t1, gold = self.label("For more news", "थप समाचारका लागि"), website(self.cfg)
+        else:
+            t1 = self.label("Full details in the post and on Facebook", "विस्तृत विवरण पोस्टमा र फेसबुकमा")
+            gold = f'Facebook: {site.get("facebook", site["name"])}'
         put(d, (self.W / 2, cy), t1, int(self.W * 0.055), True, anchor="mm")
-        url = site["base_url"].split("//")[-1].rstrip("/")
-        put(d, (self.W / 2, cy + self.W * 0.09), url, int(self.W * 0.045), True, fill=GOLD, anchor="mm")
+        put(d, (self.W / 2, cy + self.W * 0.09), gold, int(self.W * 0.045), True, fill=GOLD, anchor="mm")
         t2 = self.label(f"Follow {self.cfg['video']['handles']}", f"फलो गर्नुहोस् {self.cfg['video']['handles']}")
         put(d, (self.W / 2, cy + self.W * 0.18), t2, int(self.W * 0.04), fill=(210, 220, 235), anchor="mm")
         return img
@@ -486,7 +495,11 @@ def narration(cfg, kind, stories, now):
         else:
             title, summ = ai.get("title_en") or s["title"], ai.get("summary_en") or ""
         lines.append([title.rstrip(".") + ".", summ] if summ else [title.rstrip(".") + "."])
-    outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
+    if website(cfg):
+        outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
+    else:
+        outro = ("विस्तृत समाचार पोस्टमा र हाम्रो फेसबुक पेज न्युज बेलमा पढ्नुहोस्। थप समाचारका लागि फलो गर्नुहोस्।" if ne
+                 else f"Read the full details in the post and on our Facebook page, {site['name']}. Follow for more news.")
     return intro, lines, outro
 
 
@@ -496,7 +509,6 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     tz = ZoneInfo(cfg["site"]["timezone"])
     now = datetime.now(tz)
-    lang = cfg["video"]["language"]
     intro_t, lines, outro_t = narration(cfg, kind, stories, now)
     made = {}
     with tempfile.TemporaryDirectory() as tmp:
@@ -504,7 +516,8 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None):
         voices, engine = [], None
         for i, text in enumerate([intro_t] + lines + [outro_t]):
             p = tmp / f"v{i}.wav"
-            engine = speak(text, lang, cfg, p, log)
+            words = text if isinstance(text, str) else " ".join(text)
+            engine = speak(text, "ne" if has_devanagari(words) else "en", cfg, p, log)   # the voice for the script
             voices.append(read_wav(p))
         log(f"  voice: {engine}")
         durs = [max(3.2, len(voices[0]) / SR + 0.8)]

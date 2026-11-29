@@ -81,10 +81,9 @@ def youtube():
 
 # ---- TikTok: the login returns to the site's auth page, which shows the code to paste here ------
 
-def tiktok(base_url):
+def tiktok(redirect):
     key = ask("TIKTOK_CLIENT_KEY", "TikTok client key")
     secret = ask("TIKTOK_CLIENT_SECRET", "TikTok client secret", hidden=True)
-    redirect = base_url.rstrip("/") + "/auth.html"
     state = secrets.token_urlsafe(16)
     url = "https://www.tiktok.com/v2/auth/authorize/?" + urllib.parse.urlencode({
         "client_key": key, "response_type": "code", "redirect_uri": redirect, "state": state,
@@ -137,6 +136,6 @@ def main(which, cfg):
     if which == "youtube":
         youtube()
     elif which == "tiktok":
-        tiktok(cfg["site"]["base_url"])
+        tiktok(cfg["publish"]["tiktok"]["redirect_uri"])
     elif which == "facebook":
         facebook(cfg["publish"]["facebook"]["graph_version"])

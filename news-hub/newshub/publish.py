@@ -52,8 +52,9 @@ def youtube(post, video, cfg, state):
 # ---- TikTok -------------------------------------------------------------------------
 
 def tiktok(post, video, cfg, state):
+    from . import tiktok_token
     creds = env("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET")
-    refresh = os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip()
+    refresh = tiktok_token.load() or os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip()
     if not creds or not refresh or not video:
         return None
     key, secret = creds
@@ -62,11 +63,9 @@ def tiktok(post, video, cfg, state):
         "TikTok token").json()
     if "access_token" not in tok:
         raise RuntimeError(f"TikTok token: {tok}")
-    # TikTok refresh tokens last a year. A new one is never saved anywhere (the run's saved
-    # state is readable by anyone who can run this repo's workflows): update the secret
-    # by hand, with a fresh login, before the year is up.
+    tiktok_token.save(tok.get("refresh_token") or refresh)       # TikTok may hand out a new one; kept encrypted
     if tok.get("refresh_expires_in", 10 ** 9) < 30 * 86400:
-        print("  tiktok: the refresh token expires within 30 days; log in again and update TIKTOK_REFRESH_TOKEN")
+        print("  tiktok: the login expires within 30 days; run the 'TikTok login' workflow again")
     h = {"Authorization": f"Bearer {tok['access_token']}", "Content-Type": "application/json; charset=UTF-8"}
     size = Path(video).stat().st_size
     source = {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": size, "total_chunk_count": 1}
@@ -82,7 +81,8 @@ def tiktok(post, video, cfg, state):
     if privacy not in allowed:                                      # e.g. before TikTok's app review
         privacy = allowed[0]
     init = raise_for(requests.post("https://open.tiktokapis.com/v2/post/publish/video/init/", headers=h, timeout=T, json={
-        "post_info": {"title": post["caption"][:2100], "privacy_level": privacy, "disable_duet": False,
+        "post_info": {"title": post.get("short_caption", post["caption"])[:2100], "privacy_level": privacy,
+                      "disable_duet": False,
                       "disable_comment": False, "disable_stitch": False},
         "source_info": source}), "TikTok init").json()["data"]
     upload_tiktok(init["upload_url"], video, size)

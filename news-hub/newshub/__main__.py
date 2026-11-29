@@ -12,9 +12,12 @@ import tempfile
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import DATA, load_config
+import nepali_datetime
+
+from . import DATA, load_config, website
 from . import ai, publish, samples, site, store
-from .classify import find_emergencies, rank, same_event, sort_story, verified
+from .site import bs_label
+from .classify import find_emergencies, rank, same_event, sort_story, today, verified
 from .collect import collect, merge
 
 HASHTAGS = ["#Nepal", "#NepalNews", "#News", "#WorldNews", "#NewsBell"]
@@ -30,23 +33,73 @@ def summary(s, cfg):
     return ai_.get("summary_ne" if cfg["video"]["language"] == "ne" else "summary_en") or ""
 
 
+def more_on_facebook(cfg):
+    ne = cfg["video"]["language"] == "ne"
+    page = cfg["site"].get("facebook", cfg["site"]["name"])
+    return f"विस्तृत विवरण: फेसबुकमा '{page}' पेज हेर्नुहोस् 🔔" if ne else f"Full details: see the '{page}' page on Facebook 🔔"
+
+
+def short_caption(title_line, headlines, cfg, tags):
+    """For TikTok (and others whose captions are short and links unclickable): the
+    headlines, and where to read the details."""
+    lines = [title_line, ""] + [f"{i}. {h}" for i, h in enumerate(headlines, 1)]
+    lines += ["", more_on_facebook(cfg), " ".join(tags)]
+    return "\n".join(lines)
+
+
+def details(s, cfg, limit=180):
+    """A story's summary in the video's language: Claude's, or the outlet's own
+    teaser when the story is in that language; shortened for captions."""
+    text = summary(s, cfg) or (s["summary"] if s.get("lang") == cfg["video"]["language"] else "")
+    text = text.replace(" (Sample story, made up for testing.)", "").strip()
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
 def bulletin_post(stories, cfg, now):
+    """The bulletin's caption carries every story in full (headline, summary, source and
+    link), so the post itself is the place to read the details."""
     site_cfg = cfg["site"]
-    part = "Morning" if now.hour < 11 else "Afternoon" if now.hour < 16 else "Evening"
-    lines = [f"{site_cfg['name']} | {part} news, {now:%d %b %Y}", ""]
-    lines += [f"{i}. {headline(s, cfg)} ({s['source']})" for i, s in enumerate(stories, 1)]
-    lines += ["", f"Full stories and links: {site_cfg['base_url']}", " ".join(HASHTAGS)]
-    return {"title": f"{part} news: {headline(stories[0], cfg)}"[:95], "caption": "\n".join(lines),
-            "link": site_cfg["base_url"], "tags": [t.lstrip("#") for t in HASHTAGS]}
+    ne = cfg["video"]["language"] == "ne"
+    if ne:
+        part = "बिहान" if now.hour < 11 else "दिउँसो" if now.hour < 16 else "साँझ"
+        date = bs_label(nepali_datetime.date.from_datetime_date(now.date()))
+        lines = [f"🔔 {site_cfg['name_ne']} | {part}का मुख्य समाचार, {date}", ""]
+    else:
+        part = "Morning" if now.hour < 11 else "Afternoon" if now.hour < 16 else "Evening"
+        lines = [f"🔔 {site_cfg['name']} | {part} news, {now:%d %b %Y}", ""]
+    for i, s in enumerate(stories, 1):
+        lines.append(f"{i}. {headline(s, cfg).replace('[SAMPLE] ', '')}")
+        if details(s, cfg):
+            lines.append(details(s, cfg))
+        lines.append(("स्रोत: " if ne else "Source: ") + s["source"] + (f" · {s['link']}" if s.get("link") else ""))
+        lines.append("")
+    if website(cfg):
+        lines.append(("थप समाचार: " if ne else "More news: ") + site_cfg["base_url"])
+    lines.append(("थप समाचारका लागि न्युज बेल फलो गर्नुहोस्।" if ne else "Follow News Bell for more news.") + " 🔔")
+    lines.append(" ".join(HASHTAGS))
+    title = (f"{part}का मुख्य समाचार: " if ne else f"{part} news: ") + headline(stories[0], cfg).replace("[SAMPLE] ", "")
+    heads = [headline(s, cfg).replace("[SAMPLE] ", "") for s in stories]
+    return {"title": title[:95], "caption": "\n".join(lines),
+            "short_caption": short_caption(lines[0], heads, cfg, HASHTAGS + ["#fyp"]),
+            "link": website(cfg) and site_cfg["base_url"] or stories[0].get("link", ""),
+            "tags": [t.lstrip("#") for t in HASHTAGS]}
 
 
 def alert_post(group, cfg):
     s = group["lead"]
-    text = [f"BREAKING: {headline(s, cfg)}"]
-    if summary(s, cfg):
-        text.append(summary(s, cfg))
-    text += [f"Sources: {', '.join(group['sources'])}", s["link"], "", "#BreakingNews #Nepal #News"]
-    return {"title": f"BREAKING: {headline(s, cfg)}"[:95], "caption": "\n".join(text), "link": s["link"],
+    ne = cfg["video"]["language"] == "ne"
+    tag = "ताजा खबर" if ne else "BREAKING"
+    text = [f"🚨 {tag}: {headline(s, cfg)}"]
+    if details(s, cfg, 400):
+        text += ["", details(s, cfg, 400)]
+    text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
+    text += [st["link"] for st in group["stories"] if st.get("link") and not st.get("official")][:3]
+    text += ["", "#BreakingNews #Nepal #NewsBell"]
+    short = "\n".join([f"🚨 {tag}: {headline(s, cfg)}", "", details(s, cfg, 220), "",
+                        ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"]), "", more_on_facebook(cfg),
+                        "#BreakingNews #Nepal #NewsBell #fyp"])
+    return {"title": f"{tag}: {headline(s, cfg)}"[:95], "caption": "\n".join(text), "short_caption": short,
+            "link": s["link"],
             "tags": ["BreakingNews", "Nepal", "News"]}
 
 
@@ -82,7 +135,7 @@ def card_post(s, cluster, cfg, lang):
         text += ["", summ]
     text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
     text += ["", "#NewsBell #NepalNews #Nepal" + ("" if s["region"] == "nepal" else " #WorldNews")]
-    return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else cfg["site"]["base_url"],
+    return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else "",
             "tags": ["NewsBell", "NepalNews", "Nepal"]}
 
 
@@ -99,7 +152,7 @@ def cards_step(items, cfg, state, now, dry_run):
     last = datetime.fromisoformat(state["card_times"][-1]) if state["card_times"] else None
     gap_ok = last is None or now - last >= timedelta(minutes=c["min_gap_minutes"])
     posted = 0
-    clusters = verified(items, c["max_age_hours"], c["min_sources"])
+    clusters = verified(items, c["max_age_hours"], c["min_sources"], ZoneInfo(cfg["site"]["timezone"]))
     clusters.sort(key=lambda cl: any(s["region"] == "nepal" for s in cl["stories"]), reverse=True)  # Nepal first
     for cl in clusters:
         if any(s["id"] in state["carded"] for s in cl["stories"]):
@@ -131,7 +184,8 @@ def pick_bulletin(items, cfg):
     """The bulletin's stories: Nepal first, then world, one story per event, no bare
     USGS/GDACS lines, and stories in the video's language when there are enough."""
     b = cfg["bulletins"]
-    pool = {k: s for k, s in items.items() if not s.get("official")}
+    tz = ZoneInfo(cfg["site"]["timezone"])
+    pool = {k: s for k, s in items.items() if not s.get("official") and today(s, tz)}   # today's news only
     nice = {k: s for k, s in pool.items() if readable(s, cfg)}
     if len(nice) >= b["stories"]:
         pool = nice
@@ -177,7 +231,9 @@ def run(args):
             continue
         post = alert_post(g, cfg)
         print(f"  ALERT ({len(g['sources'])} sources{', official' if g['official'] else ''}): {g['lead']['title']}")
-        videos = make_video(cfg, "alert", [g["lead"]], g["sources"])
+        lead = g["lead"]
+        vcfg = cfg if readable(lead, cfg) else dict(cfg, video=dict(cfg["video"], language=lead.get("lang", "en")))
+        videos = make_video(vcfg, "alert", [lead], g["sources"])
         if mode == "auto" and g in confirmed:
             publish.publish(post, videos, cfg, state, dry_run=not args.publish)
         else:
@@ -196,6 +252,10 @@ def run(args):
     slot = bulletin_due(cfg, state, now) or (now.strftime("%Y-%m-%d %H:%M") if args.bulletin else None)
     if slot:
         stories = pick_bulletin(items, cfg)
+        if len(stories) < cfg["bulletins"].get("min_stories", 3):
+            # not marked done: a later run in the window tries again, as today's news comes in
+            print(f"Bulletin {slot}: only {len(stories)} stories from today so far; trying again next run")
+            stories = []
         if stories:
             print(f"Bulletin {slot}: {len(stories)} stories")
             videos = make_video(cfg, "bulletin", stories)
@@ -232,9 +292,20 @@ def main():
     r.add_argument("--no-cards", action="store_true", help="don't post news cards this run")
     a = sub.add_parser("auth", help="log in to a platform once and print the tokens to save as secrets")
     a.add_argument("platform", choices=["youtube", "tiktok", "facebook"])
+    t = sub.add_parser("tiktok-login", help="store the TikTok login (the 'TikTok login' workflow runs this)")
+    t.add_argument("--code", default="", help="the code from the address bar after logging in")
     args = p.parse_args()
     if args.cmd == "run":
         run(args)
+    elif args.cmd == "tiktok-login":
+        from . import tiktok_token
+        cfg = load_config()
+        if args.code.strip():
+            tiktok_token.login(cfg, args.code)
+        else:
+            print("Open this link, log in to TikTok and allow access, then copy the whole address of the page")
+            print("you land on (it may say 404; that's fine) and run the workflow again with it:")
+            print(tiktok_token.login_link(cfg))
     elif args.cmd == "auth":
         from . import auth
         auth.main(args.platform, load_config())
