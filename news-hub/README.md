@@ -8,22 +8,27 @@ A news website that runs itself. Every 15 minutes it:
    disaster & weather, sports, technology, health and entertainment. It uses
    English and Nepali keywords, or Claude when an API key is set. Claude also
    writes a short summary in English and Nepali for each story.
-3. **Spots emergencies.** An emergency is posted when at least two different
-   sources report the same event, or an official feed does: a strong quake near
-   Nepal, a GDACS red or orange alert.
-4. **Makes news-channel videos** in vertical 1080×1920 for YouTube Shorts,
-   TikTok, Facebook Reels and Instagram Reels. Each video has:
+3. **Posts new news at once** to Facebook (and Telegram). Each post is a
+   Nepali news card (a photo) with the story in full. A story is posted as
+   soon as at least two different outlets carry it. Up to 3 posts go out per
+   run and 40 a day, from today's news only, with none overnight except
+   breaking news. The settings are under `cards:` in `config.yaml`.
+4. **Posts breaking news immediately**, as the same kind of post marked
+   ताजा खबर. Breaking news is an emergency that two sources, or an official
+   feed (a strong quake near Nepal, a GDACS red or orange alert), confirm.
+5. **Makes four video bulletins a day**, the only videos, at 06:00, 12:00,
+   17:00 and 21:00 Nepal time. Each gathers today's news since the last one,
+   never repeating a story. They are in Nepali, vertical 1080×1920, and go to
+   Facebook Reels and TikTok (and YouTube Shorts and Instagram Reels once
+   connected). Each video has:
    - an intro sting;
    - a live clock and the Bikram Sambat date;
-   - a BREAKING banner, the headline and summary, and a scrolling ticker;
-   - a natural narrating voice over a music bed.
-5. **Posts** a bulletin four times a day (06:00, 12:00, 17:00, 21:00 Nepal time;
-   add more in `config.yaml`) and every confirmed emergency at once.
-6. **Posts news cards** through the day, in the short, frequent style of Nepali
-   social news pages. A card is one Nepali photo post for each story that at
-   least two different outlets confirm. Cards are spaced at least 40 minutes
-   apart, with none overnight except breaking news. They go to Facebook and
-   Telegram. The settings are under `cards:` in `config.yaml`.
+   - the headline and summary, and a scrolling ticker;
+   - a natural Nepali narrating voice over a music bed.
+6. **Writes captions for each platform.** The Facebook post carries every
+   story in full. TikTok gets the headlines and "विस्तृत विवरण: फेसबुकमा
+   'News Bell' पेज हेर्नुहोस्" (full details: see the News Bell page on
+   Facebook).
 7. **Rebuilds the website.** The site is in English and नेपाली with a
    one-tap switch and a page per section, and it shows the latest videos and a
    JSON feed.

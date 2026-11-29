@@ -77,24 +77,26 @@ foreign_words: [india, china, pakistan, bangladesh, sri lanka, bhutan, afghanist
                 म्यानमार, थाइल्यान्ड, मलेसिया, फिलिपिन्स, भियतनाम]
 
 bulletins:
-  times: ["06:00", "12:00", "17:00", "21:00"]   # Nepal time; add more times to post more often
+  times: ["06:00", "12:00", "17:00", "21:00"]   # Nepal time: the only videos of the day
   window_minutes: 60      # the first run up to this long after a time makes that bulletin
                           # (GitHub's scheduled runs are often 5-30 minutes late)
-  stories: 5
-  nepal_stories: 3        # how many of them are from Nepal
+  stories: 7             # each bulletin gathers today's news since the last one (no story twice)
+  nepal_stories: 5        # how many of them are from Nepal
   min_stories: 3          # only today's news (Nepal time) is used; with fewer stories than this, no bulletin
+  language_only: true     # only stories in the video's language (Nepali, for now)
 
-# News cards: a photo post for each story that several outlets confirm, in the
-# short, frequent style of Nepali social news pages. Posted to Facebook (and
-# Telegram); breaking stories skip the spacing and the quiet hours.
+# News cards: new news is posted to Facebook (and Telegram) as soon as it is
+# found and confirmed: a post with a news card (photo) and the story in full.
+# Breaking stories also skip the quiet hours.
 cards:
   enabled: true
-  language: ne            # ne or en: the card's language (an English card is used when a story has no Nepali text)
+  language: ne            # ne or en: the card's language
+  language_only: true     # true: only stories with text in that language (Nepali only, for now)
   min_sources: 2          # only stories at least this many different outlets carry
-  max_age_hours: 6        # only stories this fresh
-  per_run: 1              # at most this many cards per run (a run every 15 minutes)
-  min_gap_minutes: 40     # space between cards
-  max_per_day: 14
+  max_age_hours: 6        # only stories this fresh (and always from today)
+  per_run: 3              # at most this many posts per run (a run every 15 minutes)
+  min_gap_minutes: 0      # 0: post as soon as found
+  max_per_day: 40
   quiet_hours: ["23:00", "06:00"]   # Nepal time: no cards, except breaking news
 
 emergency:
@@ -102,6 +104,8 @@ emergency:
   #         same event within `window_hours`, or an official feed (USGS, GDACS) does.
   # review: send every alert to the admin Telegram chat only; a person posts it.
   mode: auto
+  video: false            # false: breaking news is posted at once as a post with a card; videos are only
+                          # the four daily bulletins. true: also an alert video (Facebook, TikTok, ...)
   min_sources: 2
   window_hours: 6
   max_age_hours: 3        # only alert on news this fresh
