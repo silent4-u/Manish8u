@@ -139,6 +139,29 @@ def card_post(s, cluster, cfg, lang):
             "tags": ["NewsBell", "NepalNews", "Nepal"]}
 
 
+def breaking_post(g, cfg, state, dry_run, auto):
+    """Breaking news as an immediate post with a news card (no video). Returns False
+    when there is no report in the card language yet and cards are language-only."""
+    lang = cfg.get("cards", {}).get("language", cfg["video"]["language"])
+    lcfg = dict(cfg, video=dict(cfg["video"], language=lang))
+    ones = [s for s in g["stories"] if not s.get("official") and readable(s, lcfg)]
+    if not ones and cfg.get("cards", {}).get("language_only"):
+        print(f"  breaking, waiting for a {lang} report: {g['lead']['title'][:80]}")
+        return False
+    lead = max(ones, key=lambda s: (s["region"] == "nepal", len(s["summary"]))) if ones else g["lead"]
+    from . import cards
+    img = cards.card(lead, lcfg, DATA / "cards" / f"alert-{lead['id'][:16]}.png", lang if ones else "en",
+                     g["sources"], breaking=True)
+    post = alert_post(dict(g, lead=lead), lcfg)
+    print(f"  BREAKING ({len(g['sources'])} sources{', official' if g['official'] else ''}): {lead['title'][:80]}")
+    if auto:
+        publish.publish_card(post, img, cfg, state, dry_run=dry_run)
+    else:
+        publish.review(post, {}, cfg, state, dry_run=dry_run)
+    state["carded"] += [s["id"] for s in g["stories"]]
+    return True
+
+
 def cards_step(items, cfg, state, now, dry_run):
     """Post newly confirmed stories as news cards, spaced through the day."""
     c = cfg.get("cards", {})
@@ -163,6 +186,8 @@ def cards_step(items, cfg, state, now, dry_run):
         lang = c["language"]
         readable_ones = [s for s in cl["stories"] if readable(s, dict(cfg, video={"language": lang}))]
         if not readable_ones:
+            if c.get("language_only"):
+                continue                                # e.g. Nepali only: wait for a Nepali report
             lang = "en"
             readable_ones = cl["stories"]
         lead = max(readable_ones, key=lambda s: (s["region"] == "nepal", len(s["summary"])))
@@ -180,14 +205,15 @@ def cards_step(items, cfg, state, now, dry_run):
         print("  no new card this run")
 
 
-def pick_bulletin(items, cfg):
+def pick_bulletin(items, cfg, used=()):
     """The bulletin's stories: Nepal first, then world, one story per event, no bare
     USGS/GDACS lines, and stories in the video's language when there are enough."""
     b = cfg["bulletins"]
     tz = ZoneInfo(cfg["site"]["timezone"])
-    pool = {k: s for k, s in items.items() if not s.get("official") and today(s, tz)}   # today's news only
+    pool = {k: s for k, s in items.items()               # today's news, not already in an earlier bulletin
+            if not s.get("official") and today(s, tz) and k not in used}
     nice = {k: s for k, s in pool.items() if readable(s, cfg)}
-    if len(nice) >= b["stories"]:
+    if b.get("language_only") or len(nice) >= b.get("min_stories", 3):   # only stories in the video's language
         pool = nice
     picked = []
 
@@ -229,6 +255,11 @@ def run(args):
     for g in confirmed + [p for p in pending if mode == "review"]:
         if any(s["id"] in state["alerted"] for s in g["stories"]):    # this event was already alerted
             continue
+        if not cfg["emergency"].get("video", True):
+            if not breaking_post(g, cfg, state, dry_run=not args.publish, auto=mode == "auto" and g in confirmed):
+                continue                                # no Nepali report yet: try again next run
+            state["alerted"] += [s["id"] for s in g["stories"]]
+            continue
         post = alert_post(g, cfg)
         print(f"  ALERT ({len(g['sources'])} sources{', official' if g['official'] else ''}): {g['lead']['title']}")
         lead = g["lead"]
@@ -251,7 +282,7 @@ def run(args):
 
     slot = bulletin_due(cfg, state, now) or (now.strftime("%Y-%m-%d %H:%M") if args.bulletin else None)
     if slot:
-        stories = pick_bulletin(items, cfg)
+        stories = pick_bulletin(items, cfg, set(state["bulletined"]))
         if len(stories) < cfg["bulletins"].get("min_stories", 3):
             # not marked done: a later run in the window tries again, as today's news comes in
             print(f"Bulletin {slot}: only {len(stories)} stories from today so far; trying again next run")
@@ -261,6 +292,7 @@ def run(args):
             videos = make_video(cfg, "bulletin", stories)
             publish.publish(bulletin_post(stories, cfg, now), videos, cfg, state, dry_run=not args.publish)
             state["bulletins"].append(slot)
+            state["bulletined"] += [s["id"] for s in stories]
 
     print("Website:")
     site.build(items, cfg, site.copy_videos(DATA / "videos"))

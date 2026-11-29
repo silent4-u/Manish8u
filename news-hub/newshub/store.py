@@ -40,6 +40,7 @@ def load_state():
     state.setdefault("alerted", [])        # emergency cluster keys already posted
     state.setdefault("posts", [])          # a log of what went where
     state.setdefault("carded", [])         # story ids already posted as news cards
+    state.setdefault("bulletined", [])     # story ids already in a bulletin video
     state.setdefault("card_times", [])     # when cards were posted (ISO, Nepal time)
     return state
 
@@ -49,6 +50,7 @@ def save_state(state):
     state["alerted"] = state["alerted"][-500:]
     state["bulletins"] = state["bulletins"][-100:]
     state["carded"] = state["carded"][-1000:]
+    state["bulletined"] = state["bulletined"][-500:]
     state["card_times"] = state["card_times"][-200:]
     _write("state.json", state)
 
