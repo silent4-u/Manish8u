@@ -4,6 +4,10 @@
 # Runs from the default branch only. The website also needs Pages turned on
 # (Settings > Pages > Source: GitHub Actions); posting works without it.
 # A copy for other repositories is news-hub/deploy/news-hub.yml.
+#
+# GitHub runs the schedule as whoever last changed the cron line below. Change
+# it through GitHub (the website or the API) from the owner's account, never
+# in a commit whose author isn't a GitHub account, or scheduled runs stop.
 
 name: News Bell
 
@@ -11,7 +15,7 @@ on:
   schedule:
     # Every 15 minutes, off the busy :00/:15/:30/:45 marks: GitHub delays or drops
     # scheduled runs at those times when it's busy.
-    - cron: "4,19,34,49 * * * *"
+    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
     inputs:
       bulletin:
