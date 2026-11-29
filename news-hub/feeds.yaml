@@ -10,7 +10,7 @@ feeds:
   # Nepal, English
   - {name: The Kathmandu Post, url: "https://kathmandupost.com/rss", region: nepal, lang: en}
   - {name: Onlinekhabar English, url: "https://english.onlinekhabar.com/feed", region: nepal, lang: en}
-  - {name: The Himalayan Times, url: "https://thehimalayantimes.com/feed", region: nepal, lang: en}
+  # The Himalayan Times: its old feed address (/feed) returns 404; add the new one here when found.
   - {name: Nepali Times, url: "https://nepalitimes.com/feed", region: nepal, lang: en}
   # Nepal, Nepali
   - {name: अनलाइनखबर, url: "https://www.onlinekhabar.com/feed", region: nepal, lang: ne}

@@ -5,7 +5,7 @@
 # (Settings > Pages > Source: GitHub Actions); posting works without it.
 # A copy for other repositories is news-hub/deploy/news-hub.yml.
 
-name: News Hub
+name: News Bell
 
 on:
   schedule:
