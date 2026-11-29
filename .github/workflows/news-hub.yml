@@ -1,8 +1,9 @@
 # News Bell: collect the news every 15 minutes, post alerts and bulletins,
 # and publish the website on GitHub Pages.
 #
-# Runs from the default branch only. Turn on Pages first (Settings > Pages >
-# Source: GitHub Actions). A copy for other repositories is news-hub/deploy/news-hub.yml.
+# Runs from the default branch only. The website also needs Pages turned on
+# (Settings > Pages > Source: GitHub Actions); posting works without it.
+# A copy for other repositories is news-hub/deploy/news-hub.yml.
 
 name: News Hub
 
@@ -112,11 +113,17 @@ jobs:
           path: ${{ env.NEWS_DIR }}/data
           key: news-data-${{ github.run_id }}
 
-      - uses: actions/configure-pages@v5
+      # The website. Until Pages is turned on (Settings > Pages > Source: GitHub
+      # Actions) these steps are skipped with a warning; posting works without them.
+      - id: pages
+        uses: actions/configure-pages@v5
+        continue-on-error: true
 
-      - uses: actions/upload-pages-artifact@v3
+      - if: steps.pages.outcome == 'success'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ env.NEWS_DIR }}/site
 
       - id: deploy
+        if: steps.pages.outcome == 'success'
         uses: actions/deploy-pages@v4
