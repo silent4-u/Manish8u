@@ -70,6 +70,19 @@ bulletins:
   stories: 5
   nepal_stories: 3        # how many of them are from Nepal
 
+# News cards: a photo post for each story that several outlets confirm, in the
+# short, frequent style of Nepali social news pages. Posted to Facebook (and
+# Telegram); breaking stories skip the spacing and the quiet hours.
+cards:
+  enabled: true
+  language: ne            # ne or en: the card's language (an English card is used when a story has no Nepali text)
+  min_sources: 2          # only stories at least this many different outlets carry
+  max_age_hours: 6        # only stories this fresh
+  per_run: 1              # at most this many cards per run (a run every 15 minutes)
+  min_gap_minutes: 40     # space between cards
+  max_per_day: 14
+  quiet_hours: ["23:00", "06:00"]   # Nepal time: no cards, except breaking news
+
 emergency:
   # auto:   post at once when at least `min_sources` different sources report the
   #         same event within `window_hours`, or an official feed (USGS, GDACS) does.

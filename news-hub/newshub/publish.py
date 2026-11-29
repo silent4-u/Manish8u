@@ -183,19 +183,59 @@ PLATFORMS = {"youtube": youtube, "tiktok": tiktok, "facebook": facebook, "instag
              "telegram": telegram, "x": x_post}
 
 
+# ---- news cards: photo posts --------------------------------------------------------------
+
+def facebook_photo(post, image, cfg, state):
+    creds = env("FB_PAGE_ID", "FB_PAGE_TOKEN")
+    if not creds:
+        return None
+    page, tok = creds
+    ver = cfg["publish"]["facebook"]["graph_version"]
+    with open(image, "rb") as fh:
+        r = raise_for(requests.post(f"https://graph.facebook.com/{ver}/{page}/photos", timeout=120,
+                                    data={"message": post["caption"], "access_token": tok},
+                                    files={"source": ("card.png", fh, "image/png")}), "Facebook photo")
+    return f"Facebook photo {r.json().get('post_id') or r.json().get('id')}"
+
+
+def telegram_photo(post, image, cfg, state):
+    creds = env("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")
+    if not creds:
+        return None
+    bot, chat = creds
+    with open(image, "rb") as fh:
+        raise_for(requests.post(f"https://api.telegram.org/bot{bot}/sendPhoto", timeout=120, files={"photo": fh},
+                                data={"chat_id": chat, "caption": post["caption"][:1000]}), "Telegram photo")
+    return "Telegram photo sent"
+
+
+# Instagram and TikTok take photos only from a public web address, which a card
+# doesn't have at posting time, so cards go to Facebook (and Telegram).
+CARD_PLATFORMS = {"facebook": facebook_photo, "telegram": telegram_photo}
+
+
 def publish(post, videos, cfg, state, dry_run=True, log=print):
     """Send one post everywhere it's enabled. videos: {format: path}."""
     vertical = videos.get("vertical") or next(iter(videos.values()), None)
+    return send(PLATFORMS, post, vertical, "video", cfg, state, dry_run, log)
+
+
+def publish_card(post, image, cfg, state, dry_run=True, log=print):
+    """Post one news card (an image) everywhere that takes photos."""
+    return send(CARD_PLATFORMS, post, image, "card", cfg, state, dry_run, log)
+
+
+def send(platforms, post, media, kind, cfg, state, dry_run, log):
     results = []
-    for name, fn in PLATFORMS.items():
+    for name, fn in platforms.items():
         if not cfg["publish"].get(name, {}).get("enabled"):
             continue
         if dry_run:
-            log(f"  [dry run] {name}: {post['title'][:70]} | video: {Path(vertical).name if vertical else 'none'}")
+            log(f"  [dry run] {name}: {post['title'][:70]} | {kind}: {Path(media).name if media else 'none'}")
             results.append((name, "dry run"))
             continue
         try:
-            got = fn(post, vertical, cfg, state)
+            got = fn(post, media, cfg, state)
             if got is None:
                 log(f"  {name}: skipped (secrets not set)")
                 continue

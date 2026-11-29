@@ -19,7 +19,12 @@ A news website that runs itself. Every 15 minutes it:
    - a natural narrating voice over a music bed.
 5. **Posts** a bulletin four times a day (06:00, 12:00, 17:00, 21:00 Nepal time;
    add more in `config.yaml`) and every confirmed emergency at once.
-6. **Rebuilds the website.** The site is in English and नेपाली with a
+6. **Posts news cards** through the day, in the short, frequent style of Nepali
+   social news pages. A card is one Nepali photo post for each story that at
+   least two different outlets confirm. Cards are spaced at least 40 minutes
+   apart, with none overnight except breaking news. They go to Facebook and
+   Telegram. The settings are under `cards:` in `config.yaml`.
+7. **Rebuilds the website.** The site is in English and नेपाली with a
    one-tap switch and a page per section, and it shows the latest videos and a
    JSON feed.
 
@@ -186,6 +191,7 @@ Set `video.voice.allow_robotic: true` to use the robotic espeak-ng voice instead
 | `emergency.min_sources` | How many different sources must report an event before it is posted. |
 | `emergency.usgs_nepal_magnitude` | Quakes near Nepal at least this strong are alerted. |
 | `video.language` | `en` or `ne`: narration and on-screen text. Nepali needs Claude for translated headlines. |
+| `cards` | News cards: on/off, language, how many sources must confirm a story, spacing and daily limit. |
 | `video.voice` | Which voice narrates (Azure or Piper), its speed, and whether a robotic fallback is allowed. |
 | `video.formats` | `vertical` (Reels, Shorts, TikTok) and/or `horizontal` (1920×1080). |
 | `categories` | Sections and their English/Nepali keywords. |

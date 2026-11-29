@@ -1,8 +1,9 @@
-"""python -m newshub run [--samples] [--publish] [--bulletin] [--no-video] [--no-ai]
+"""python -m newshub run [--samples] [--publish] [--bulletin] [--no-video] [--no-ai] [--no-cards]
    python -m newshub auth youtube|tiktok|facebook      (one-time logins, on your own computer)
 
 One run: collect -> sort (and summarise, with Claude) -> emergency alerts ->
-the bulletin, if one is due -> rebuild the website. GitHub Actions runs it
+a news card, if a newly confirmed story is due -> the bulletin, if one is due
+-> rebuild the website. GitHub Actions runs it
 every 15 minutes. Without --publish nothing is posted: posts are printed.
 """
 
@@ -13,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from . import DATA, load_config
 from . import ai, publish, samples, site, store
-from .classify import find_emergencies, rank, same_event, sort_story
+from .classify import find_emergencies, rank, same_event, sort_story, verified
 from .collect import collect, merge
 
 HASHTAGS = ["#Nepal", "#NepalNews", "#News", "#WorldNews", "#NewsBell"]
@@ -64,6 +65,64 @@ def readable(s, cfg):
     """Whether a story can be shown in the video's language: written in it, or translated by Claude."""
     lang = cfg["video"]["language"]
     return s.get("lang") == lang or bool((s.get("ai") or {}).get("title_ne" if lang == "ne" else "title_en"))
+
+
+def card_post(s, cluster, cfg, lang):
+    """The caption for a news card: headline, summary, the outlets and their links."""
+    ai = s.get("ai") or {}
+    ne = lang == "ne"
+    title = (ai.get("title_ne") if ne else ai.get("title_en")) or s["title"]
+    summ = (ai.get("summary_ne") if ne else ai.get("summary_en")) or (s["summary"] if s.get("lang") == lang else "")
+    links = []
+    for st in cluster["stories"]:
+        if st.get("link") and st["link"] not in links and len(links) < 3:
+            links.append(st["link"])
+    text = [title]
+    if summ:
+        text += ["", summ]
+    text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
+    text += ["", "#NewsBell #NepalNews #Nepal" + ("" if s["region"] == "nepal" else " #WorldNews")]
+    return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else cfg["site"]["base_url"],
+            "tags": ["NewsBell", "NepalNews", "Nepal"]}
+
+
+def cards_step(items, cfg, state, now, dry_run):
+    """Post newly confirmed stories as news cards, spaced through the day."""
+    c = cfg.get("cards", {})
+    if not c.get("enabled"):
+        return
+    today = now.strftime("%Y-%m-%d")
+    done_today = [t for t in state["card_times"] if t.startswith(today)]
+    q0, q1 = c.get("quiet_hours", ["23:00", "06:00"])
+    hhmm = now.strftime("%H:%M")
+    quiet = (hhmm >= q0 or hhmm < q1) if q0 > q1 else (q0 <= hhmm < q1)
+    last = datetime.fromisoformat(state["card_times"][-1]) if state["card_times"] else None
+    gap_ok = last is None or now - last >= timedelta(minutes=c["min_gap_minutes"])
+    posted = 0
+    for cl in verified(items, c["max_age_hours"], c["min_sources"]):
+        if any(s["id"] in state["carded"] for s in cl["stories"]):
+            continue
+        breaking = any(s.get("signal") for s in cl["stories"])
+        if not breaking and (quiet or not gap_ok or len(done_today) >= c["max_per_day"]):
+            break                                   # wait for a later run
+        lang = c["language"]
+        readable_ones = [s for s in cl["stories"] if readable(s, dict(cfg, video={"language": lang}))]
+        if not readable_ones:
+            lang = "en"
+            readable_ones = cl["stories"]
+        lead = max(readable_ones, key=lambda s: (s["region"] == "nepal", len(s["summary"])))
+        from . import cards
+        img = cards.card(lead, cfg, DATA / "cards" / f"{lead['id'][:16]}.png", lang, cl["sources"], breaking)
+        print(f"  card ({len(cl['sources'])} sources{', breaking' if breaking else ''}): {lead['title'][:80]}")
+        publish.publish_card(card_post(lead, cl, cfg, lang), img, cfg, state, dry_run=dry_run)
+        state["carded"] += [s["id"] for s in cl["stories"]]
+        state["card_times"].append(now.isoformat())
+        done_today.append(now.isoformat())
+        posted += 1
+        if posted >= c["per_run"]:
+            break
+    if not posted:
+        print("  no new card this run")
 
 
 def pick_bulletin(items, cfg):
@@ -128,6 +187,10 @@ def run(args):
     if not confirmed and not pending:
         print("  none")
 
+    if not args.no_cards:
+        print("News cards:")
+        cards_step(items, cfg, state, now, dry_run=not args.publish)
+
     slot = bulletin_due(cfg, state, now) or (now.strftime("%Y-%m-%d %H:%M") if args.bulletin else None)
     if slot:
         stories = pick_bulletin(items, cfg)
@@ -164,6 +227,7 @@ def main():
     r.add_argument("--bulletin", action="store_true", help="make a bulletin now, whatever the time")
     r.add_argument("--no-video", action="store_true")
     r.add_argument("--no-ai", action="store_true")
+    r.add_argument("--no-cards", action="store_true", help="don't post news cards this run")
     a = sub.add_parser("auth", help="log in to a platform once and print the tokens to save as secrets")
     a.add_argument("platform", choices=["youtube", "tiktok", "facebook"])
     args = p.parse_args()

@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from PIL import ImageDraw
 
 from .store import parse_time
-from .video import GOLD, RED, WHITE, fit, globe_frames, gradient, put, width, wrap
+from .video import GOLD, RED, WHITE, clean_text, fit, globe_frames, gradient, put, width, wrap
 
 W, H = 1080, 1350
 
@@ -79,8 +79,8 @@ def card(s, cfg, out, lang="en", verified_by=None, breaking=False):
     put(d, (80, y + 28), chip, 32, True, anchor="lm")
     y += 96
 
-    title, summary = texts(s, lang)
-    size, lines = fit(d, title.replace("[SAMPLE] ", ""), W - 120, (84, 54), 6)
+    title, summary = (clean_text(t) for t in texts(s, lang))
+    size, lines = fit(d, title, W - 120, (84, 54), 6)
     for line in lines:
         put(d, (62, y + 3), line, size, True, fill=(0, 0, 0, 150))
         put(d, (60, y), line, size, True)
@@ -91,7 +91,8 @@ def card(s, cfg, out, lang="en", verified_by=None, breaking=False):
         for line in wrap(d, summary, 40, False, W - 120)[:6]:
             put(d, (60, y), line, 40, fill=(215, 225, 240))
             y += 56
-    src = ("स्रोत: " if ne else "Source: ") + s["source"]
+    names = verified_by[:3] if verified_by else [s["source"]]
+    src = ("स्रोत: " if ne else ("Sources: " if len(names) > 1 else "Source: ")) + ", ".join(names)
     put(d, (60, y + 20), src, 32, True, fill=GOLD)
 
     # the bottom bar: the verified badge and the handle

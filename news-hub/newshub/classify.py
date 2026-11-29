@@ -131,6 +131,27 @@ def find_emergencies(items, cfg, lang="en"):
     return confirmed, pending
 
 
+def verified(items, hours, min_sources):
+    """Fresh news (not USGS/GDACS lines) that at least min_sources different outlets
+    carry, grouped by event, newest first: [{"key", "stories", "sources"}]."""
+    now = now_utc()
+    fresh = sorted((it for it in items.values() if not it.get("official")
+                    and now - parse_time(it["published"]) <= timedelta(hours=hours)), key=lambda x: x["published"])
+    groups = []
+    for it in fresh:
+        for g in groups:
+            # stricter than for emergencies (0.5): a wrong match here would "confirm" a story
+            if any(same_event(it, o, timedelta(hours=24), overlap=0.5) for o in g):
+                g.append(it)
+                break
+        else:
+            groups.append([it])
+    out = [{"key": g[0]["id"], "stories": g, "sources": sorted({s["source"] for s in g})} for g in groups]
+    out = [c for c in out if len(c["sources"]) >= min_sources]
+    out.sort(key=lambda c: max(s["published"] for s in c["stories"]), reverse=True)
+    return out
+
+
 def rank(items, region_name=None, category=None, limit=None):
     """Newest first, with stories carried by several sources lifted a little."""
     pool = [it for it in items.values()
