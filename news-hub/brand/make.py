@@ -79,7 +79,45 @@ def main():
     img = background(W, H, 380, W / 2 + 520, H / 2)
     logo(img, W / 2 - 270, H / 2, 104, name, name_ne, TAGLINE)
     img.convert("RGB").save(HERE / "facebook-cover.png", optimize=True)
-    print("brand: profile-picture.png, youtube-banner.png, facebook-cover.png")
+
+    launch_post(name, name_ne, site["base_url"].split("//")[-1].rstrip("/"),
+                load_config()["video"]["handles"], load_config()["bulletins"]["times"])
+    print("brand: profile-picture.png, youtube-banner.png, facebook-cover.png, launch-post.png")
+
+
+def launch_post(name, name_ne, url, handle, times):
+    """A 1080x1350 (4:5) first post to pin: what the channel is and when it posts."""
+    W, H = 1080, 1350
+    img = background(W, H, 470, W / 2, 560).convert("RGB")
+    d = ImageDraw.Draw(img, "RGBA")                # an RGB image drawn in RGBA mode: see-through boxes blend
+    pill = "NOW LIVE  ·  अब सुरु भयो"
+    pw = width(d, pill, 34, True) + 60
+    d.rounded_rectangle([W / 2 - pw / 2, 70, W / 2 + pw / 2, 132], 31, fill=(255, 196, 0))
+    put(d, (W / 2, 101), pill, 34, True, fill=(20, 24, 32), anchor="mm")
+    logo(img, W / 2, 300, 120, name, name_ne)
+    put(d, (W / 2, 500), "Nepal & world news, every day", 58, True, anchor="mm")
+    put(d, (W / 2, 575), "नेपाल र विश्वका ताजा समाचार, हरेक दिन", 46, True, fill=(220, 228, 240), anchor="mm")
+
+    def fmt(hhmm):
+        h, m = map(int, hhmm.split(":"))
+        return f"{h % 12 or 12}{':%02d' % m if m else ''} {'AM' if h < 12 else 'PM'}"
+
+    x0, x1 = 90, W - 90
+    for i, (title, line1, line2) in enumerate([
+        ("DAILY BULLETINS  ·  दैनिक बुलेटिन", "  ·  ".join(fmt(t) for t in times), "Nepal time  ·  नेपाली समय"),
+        ("BREAKING ALERTS  ·  ताजा खबर", "Posted as soon as 2+ sources confirm",
+         "दुई वा बढी स्रोतले पुष्टि गरेपछि मात्र"),
+    ]):
+        y = 680 + i * 250
+        d.rounded_rectangle([x0, y, x1, y + 210], 22, fill=(8, 16, 38, 185), outline=(255, 255, 255, 70), width=2)
+        tw = width(d, title, 30, True) + 40
+        d.rounded_rectangle([x0 + 30, y + 26, x0 + 30 + tw, y + 76], 10, fill=RED)
+        put(d, (x0 + 50, y + 51), title, 30, True, anchor="lm")
+        put(d, (x0 + 32, y + 100), line1, 44, True, fill=(255, 255, 255))
+        put(d, (x0 + 32, y + 158), line2, 32, fill=(200, 212, 232))
+    put(d, (W / 2, 1215), "Every story links to the outlet that reported it", 32, fill=(200, 212, 232), anchor="mm")
+    put(d, (W / 2, 1275), f"{handle}   ·   {url}", 34, True, fill=(255, 196, 0), anchor="mm")
+    img.convert("RGB").save(HERE / "launch-post.png", optimize=True)
 
 
 if __name__ == "__main__":

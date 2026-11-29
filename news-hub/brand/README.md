@@ -96,3 +96,80 @@ platform on your own computer, and the keys go into the repository's
 secrets.
 
 To remake these images after renaming the channel, run `python brand/make.py`.
+
+## Running the Facebook Page like a pro
+
+### Set up once
+
+1. **Photos:** upload `profile-picture.png` (camera icon on the round picture)
+   and `facebook-cover.png` (**Edit cover > Upload photo**).
+2. **Username:** in the Page's settings, set the username to **newsbellnepal**.
+   The Page's address becomes facebook.com/newsbellnepal.
+3. **Action button:** click **Add button > Visit website** and enter
+   `https://silent4-u.github.io/Manish8u/`.
+4. **Launch post:** post `launch-post.png` with the caption below. Then use
+   **… > Pin post** (or **Feature**) so it's the first thing visitors see.
+5. **Security:**
+   - Turn on two-step verification on your personal Facebook account, since
+     it controls the Page.
+   - Under **Page access**, add one trusted person as a backup admin, so a
+     locked account doesn't lose the Page.
+6. **Comment moderation:**
+   - Under **Settings > Privacy > Public posts** (or **Moderation**), turn
+     the profanity filter to **Strong**.
+   - Add a blocked-words list: slurs, and spam words like "earn money" or
+     "DM me".
+7. **Inbox auto-replies:** in **Meta Business Suite > Inbox > Automations**,
+   set up an instant reply and the FAQs below.
+8. **Link Instagram:** do this next. Automatic Reels need the link.
+
+### Launch post caption
+
+```
+🔔 News Bell is live!
+Nepal and world news, every day, in short videos.
+📰 Bulletins at 6 AM, 12 PM, 5 PM and 9 PM (Nepal time)
+🚨 Breaking alerts, posted only after two or more sources confirm
+🔗 Every story links to the outlet that reported it
+
+🔔 न्युज बेल सुरु भयो!
+नेपाल र विश्वका ताजा समाचार, हरेक दिन छोटो भिडियोमा।
+📰 बुलेटिन: बिहान ६, दिउँसो १२, साँझ ५ र राति ९ बजे
+🚨 दुई वा बढी स्रोतले पुष्टि गरेपछि मात्र ताजा खबर
+Follow गर्नुहोस् र 🔔 notification अन गर्नुहोस्।
+
+#NewsBell #NepalNews #Nepal #WorldNews
+```
+
+### Auto-replies
+
+Instant reply:
+
+```
+Namaste! Thanks for messaging News Bell 🔔 We share Nepal and world news with links
+to the original reports. For a news tip, send the details and a source link.
+नमस्ते! न्युज बेलमा सम्पर्क गर्नुभएकोमा धन्यवाद। समाचारको जानकारी स्रोतको लिंकसहित पठाउनुहोस्।
+```
+
+FAQs:
+
+- **When do you post?** Bulletins at 6 AM, 12 PM, 5 PM and 9 PM Nepal time,
+  plus breaking alerts when two or more sources confirm an event.
+- **Where does the news come from?** From Nepali and international news
+  outlets. Every story names and links to its source.
+
+### Every week
+
+- In the **Professional dashboard**, see which bulletin time gets the most
+  views. Move or add times under `bulletins.times` in `../config.yaml`.
+- Answer messages and comments within a day. Pages that reply get shown more.
+- **Correct mistakes in the open.** Edit the post and add a line saying
+  what changed.
+
+### Never
+
+- **Buy followers or likes, or use engagement bait** ("share if you agree").
+  Facebook cuts the Page's reach for it.
+- **Repost other channels' videos or photos.** Copyright strikes can get the
+  Page removed. The automatic videos use only text, so they're safe.
+- **Use clickbait headlines** that the story doesn't support.
