@@ -12,8 +12,11 @@ import tempfile
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import DATA, load_config
+import nepali_datetime
+
+from . import DATA, load_config, website
 from . import ai, publish, samples, site, store
+from .site import bs_label
 from .classify import find_emergencies, rank, same_event, sort_story, verified
 from .collect import collect, merge
 
@@ -30,23 +33,53 @@ def summary(s, cfg):
     return ai_.get("summary_ne" if cfg["video"]["language"] == "ne" else "summary_en") or ""
 
 
+def details(s, cfg, limit=180):
+    """A story's summary in the video's language: Claude's, or the outlet's own
+    teaser when the story is in that language; shortened for captions."""
+    text = summary(s, cfg) or (s["summary"] if s.get("lang") == cfg["video"]["language"] else "")
+    text = text.replace(" (Sample story, made up for testing.)", "").strip()
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
 def bulletin_post(stories, cfg, now):
+    """The bulletin's caption carries every story in full (headline, summary, source and
+    link), so the post itself is the place to read the details."""
     site_cfg = cfg["site"]
-    part = "Morning" if now.hour < 11 else "Afternoon" if now.hour < 16 else "Evening"
-    lines = [f"{site_cfg['name']} | {part} news, {now:%d %b %Y}", ""]
-    lines += [f"{i}. {headline(s, cfg)} ({s['source']})" for i, s in enumerate(stories, 1)]
-    lines += ["", f"Full stories and links: {site_cfg['base_url']}", " ".join(HASHTAGS)]
-    return {"title": f"{part} news: {headline(stories[0], cfg)}"[:95], "caption": "\n".join(lines),
-            "link": site_cfg["base_url"], "tags": [t.lstrip("#") for t in HASHTAGS]}
+    ne = cfg["video"]["language"] == "ne"
+    if ne:
+        part = "बिहान" if now.hour < 11 else "दिउँसो" if now.hour < 16 else "साँझ"
+        date = bs_label(nepali_datetime.date.from_datetime_date(now.date()))
+        lines = [f"🔔 {site_cfg['name_ne']} | {part}का मुख्य समाचार, {date}", ""]
+    else:
+        part = "Morning" if now.hour < 11 else "Afternoon" if now.hour < 16 else "Evening"
+        lines = [f"🔔 {site_cfg['name']} | {part} news, {now:%d %b %Y}", ""]
+    for i, s in enumerate(stories, 1):
+        lines.append(f"{i}. {headline(s, cfg).replace('[SAMPLE] ', '')}")
+        if details(s, cfg):
+            lines.append(details(s, cfg))
+        lines.append(("स्रोत: " if ne else "Source: ") + s["source"] + (f" · {s['link']}" if s.get("link") else ""))
+        lines.append("")
+    if website(cfg):
+        lines.append(("थप समाचार: " if ne else "More news: ") + site_cfg["base_url"])
+    lines.append(("थप समाचारका लागि न्युज बेल फलो गर्नुहोस्।" if ne else "Follow News Bell for more news.") + " 🔔")
+    lines.append(" ".join(HASHTAGS))
+    title = (f"{part}का मुख्य समाचार: " if ne else f"{part} news: ") + headline(stories[0], cfg).replace("[SAMPLE] ", "")
+    return {"title": title[:95], "caption": "\n".join(lines),
+            "link": website(cfg) and site_cfg["base_url"] or stories[0].get("link", ""),
+            "tags": [t.lstrip("#") for t in HASHTAGS]}
 
 
 def alert_post(group, cfg):
     s = group["lead"]
-    text = [f"BREAKING: {headline(s, cfg)}"]
-    if summary(s, cfg):
-        text.append(summary(s, cfg))
-    text += [f"Sources: {', '.join(group['sources'])}", s["link"], "", "#BreakingNews #Nepal #News"]
-    return {"title": f"BREAKING: {headline(s, cfg)}"[:95], "caption": "\n".join(text), "link": s["link"],
+    ne = cfg["video"]["language"] == "ne"
+    tag = "ताजा खबर" if ne else "BREAKING"
+    text = [f"🚨 {tag}: {headline(s, cfg)}"]
+    if details(s, cfg, 400):
+        text += ["", details(s, cfg, 400)]
+    text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
+    text += [st["link"] for st in group["stories"] if st.get("link") and not st.get("official")][:3]
+    text += ["", "#BreakingNews #Nepal #NewsBell"]
+    return {"title": f"{tag}: {headline(s, cfg)}"[:95], "caption": "\n".join(text), "link": s["link"],
             "tags": ["BreakingNews", "Nepal", "News"]}
 
 
@@ -82,7 +115,7 @@ def card_post(s, cluster, cfg, lang):
         text += ["", summ]
     text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
     text += ["", "#NewsBell #NepalNews #Nepal" + ("" if s["region"] == "nepal" else " #WorldNews")]
-    return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else cfg["site"]["base_url"],
+    return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else "",
             "tags": ["NewsBell", "NepalNews", "Nepal"]}
 
 

@@ -21,6 +21,7 @@ import nepali_datetime
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from . import website
 from .site import bs_label
 from .tts import read_wav, speak
 
@@ -62,7 +63,7 @@ def font(size, bold=False, devanagari=False):
     return _fonts[key]
 
 
-LATIN_ONLY = set("·●•…—–‘’“”")
+LATIN_ONLY = set("·●•…—–‘’“”@#$%&*+=<>[]{}|~^_\\/")   # symbols the Nepali font lacks
 
 
 def runs(text):
@@ -228,8 +229,9 @@ class Renderer:
         put(d, (24, t + th / 2), lab, int(th * 0.42), True, anchor="lm")
         self.ticker_x0 = lw + 40
         d.rectangle([0, L["bottom"], W, self.H], fill=(5, 10, 24, 240))
-        put(d, (W / 2, (L["bottom"] + self.H) / 2), f'{site["base_url"].split("//")[-1].rstrip("/")}   ·   '
-            f'{self.cfg["video"]["handles"]}', int((self.H - L["bottom"]) * 0.28), fill=(200, 210, 230), anchor="mm")
+        where = website(self.cfg) or f'{site["name_ne"]}  ·  {site["name"]}'
+        put(d, (W / 2, (L["bottom"] + self.H) / 2), f'{where}   ·   {self.cfg["video"]["handles"]}',
+            int((self.H - L["bottom"]) * 0.28), fill=(200, 210, 230), anchor="mm")
         return img
 
     def make_ticker(self):
@@ -304,9 +306,12 @@ class Renderer:
         elif idx < total:
             lab = self.label("UP NEXT", "अर्को समाचार")
             text = clean_text(self.txt(self.stories[idx], "title"))
-        else:
+        elif website(self.cfg):
             lab = self.label("FULL STORIES", "पूरा समाचार")
-            text = self.cfg["site"]["base_url"].split("//")[-1].rstrip("/")
+            text = website(self.cfg)
+        else:
+            lab = self.label("FULL DETAILS", "विस्तृत विवरण")
+            text = self.label("Read every story in the post below", "सबै समाचार तलको पोस्टमा पढ्नुहोस्")
         size, lines = fit(d, text, w - 48, (40, 32), 2)
         y1 = L["ticker"] - 36
         y0 = y1 - (100 + int(len(lines) * size * 1.3))
@@ -347,10 +352,13 @@ class Renderer:
         d = ImageDraw.Draw(img)
         site = self.cfg["site"]
         cy = self.H * 0.40
-        t1 = self.label("For more news", "थप समाचारका लागि")
+        if website(self.cfg):
+            t1, gold = self.label("For more news", "थप समाचारका लागि"), website(self.cfg)
+        else:
+            t1 = self.label("Full details in the post below", "विस्तृत विवरण तलको पोस्टमा")
+            gold = f'{site["name_ne"]}  ·  {site["name"]}'
         put(d, (self.W / 2, cy), t1, int(self.W * 0.055), True, anchor="mm")
-        url = site["base_url"].split("//")[-1].rstrip("/")
-        put(d, (self.W / 2, cy + self.W * 0.09), url, int(self.W * 0.045), True, fill=GOLD, anchor="mm")
+        put(d, (self.W / 2, cy + self.W * 0.09), gold, int(self.W * 0.045), True, fill=GOLD, anchor="mm")
         t2 = self.label(f"Follow {self.cfg['video']['handles']}", f"फलो गर्नुहोस् {self.cfg['video']['handles']}")
         put(d, (self.W / 2, cy + self.W * 0.18), t2, int(self.W * 0.04), fill=(210, 220, 235), anchor="mm")
         return img
@@ -486,7 +494,11 @@ def narration(cfg, kind, stories, now):
         else:
             title, summ = ai.get("title_en") or s["title"], ai.get("summary_en") or ""
         lines.append([title.rstrip(".") + ".", summ] if summ else [title.rstrip(".") + "."])
-    outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
+    if website(cfg):
+        outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
+    else:
+        outro = ("विस्तृत समाचार तलको पोस्टमा पढ्नुहोस्। थप समाचारका लागि न्युज बेललाई फलो गर्नुहोस्।" if ne else
+                 f"Read the full details in the post below, and follow {site['name']} for more news.")
     return intro, lines, outro
 
 

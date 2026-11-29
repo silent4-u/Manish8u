@@ -6,6 +6,8 @@ site:
   name_ne: "न्युज बेल"
   tagline: "Nepal and world news, gathered every 15 minutes"
   base_url: "https://silent4-u.github.io/Manish8u/"  # the GitHub Pages address of the repo it runs in
+  website: false          # true once Pages is on: videos and posts then point to the website;
+                          # false: they say "read the details in the post", which carries every story in full
   timezone: "Asia/Kathmandu"
   keep_days: 3                  # how long stories stay on the site
   per_section: 24               # stories per section on the home page
@@ -112,7 +114,8 @@ emergency:
 video:
   enabled: true
   formats: [vertical]     # vertical (1080x1920: Reels, Shorts, TikTok) and/or horizontal (1920x1080)
-  language: en            # en or ne: narration and on-screen summary language
+  language: ne            # ne or en: narration and on-screen language (Nepali bulletins use Nepali-language
+                          # stories, or any story once Claude translates them)
   fps: 25
   voice:
     engine: auto          # auto: Azure if its key is set, else Piper. Or: azure, piper

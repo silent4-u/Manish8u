@@ -1,5 +1,5 @@
-"""News Hub: collects world and Nepal news, sorts it, builds a website,
-posts bulletins and emergency alerts, and makes news-channel style videos."""
+"""News Bell: collects world and Nepal news, sorts it, posts bulletins, news
+cards and emergency alerts, makes news-channel style videos, and builds a website."""
 
 from pathlib import Path
 
@@ -14,3 +14,11 @@ def load_config():
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
     cfg["feeds"] = yaml.safe_load((ROOT / "feeds.yaml").read_text(encoding="utf-8"))["feeds"]
     return cfg
+
+
+def website(cfg):
+    """The website's address as shown to viewers ("silent4-u.github.io/Manish8u"), or
+    None while there is no website (site.website: false): then videos and posts
+    point people to the post's own text instead."""
+    s = cfg["site"]
+    return s["base_url"].split("//")[-1].rstrip("/") if s.get("website") else None

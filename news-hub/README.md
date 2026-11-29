@@ -190,7 +190,8 @@ Set `video.voice.allow_robotic: true` to use the robotic espeak-ng voice instead
 | `emergency.mode` | `auto`: post confirmed alerts at once. `review`: send them to the admin Telegram chat for a person to check. |
 | `emergency.min_sources` | How many different sources must report an event before it is posted. |
 | `emergency.usgs_nepal_magnitude` | Quakes near Nepal at least this strong are alerted. |
-| `video.language` | `en` or `ne`: narration and on-screen text. Nepali needs Claude for translated headlines. |
+| `video.language` | `ne` (the default) or `en`: narration and on-screen text. Without Claude, a Nepali bulletin uses Nepali-language stories. |
+| `site.website` | `false` while there is no website: videos say "read the details in the post" and each post carries every story in full. Set `true` once GitHub Pages is on. |
 | `cards` | News cards: on/off, language, how many sources must confirm a story, spacing and daily limit. |
 | `video.voice` | Which voice narrates (Azure or Piper), its speed, and whether a robotic fallback is allowed. |
 | `video.formats` | `vertical` (Reels, Shorts, TikTok) and/or `horizontal` (1920×1080). |
