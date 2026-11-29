@@ -99,7 +99,9 @@ def cards_step(items, cfg, state, now, dry_run):
     last = datetime.fromisoformat(state["card_times"][-1]) if state["card_times"] else None
     gap_ok = last is None or now - last >= timedelta(minutes=c["min_gap_minutes"])
     posted = 0
-    for cl in verified(items, c["max_age_hours"], c["min_sources"]):
+    clusters = verified(items, c["max_age_hours"], c["min_sources"])
+    clusters.sort(key=lambda cl: any(s["region"] == "nepal" for s in cl["stories"]), reverse=True)  # Nepal first
+    for cl in clusters:
         if any(s["id"] in state["carded"] for s in cl["stories"]):
             continue
         breaking = any(s.get("signal") for s in cl["stories"])
@@ -156,7 +158,7 @@ def run(args):
         cfg["ai"]["enabled"] = False
     tz = ZoneInfo(cfg["site"]["timezone"])
     now = datetime.now(tz)
-    print(f"News Hub run, {now:%Y-%m-%d %H:%M} Nepal time{' (samples)' if args.samples else ''}")
+    print(f"News Bell run, {now:%Y-%m-%d %H:%M} Nepal time{' (samples)' if args.samples else ''}")
     items, state = store.load_items(), store.load_state()
     feeds = samples.write(tempfile.mkdtemp()) if args.samples else cfg["feeds"]
     print("Collecting:")

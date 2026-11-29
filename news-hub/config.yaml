@@ -59,9 +59,19 @@ categories:
     words: [film, movie, music, actor, actress, singer, festival, concert, celebrity, song, चलचित्र, फिल्म, संगीत,
             अभिनेता, अभिनेत्री, गायक, गायिका, चाड, कन्सर्ट, गीत]
 
-# Stories about Nepal from world sources are moved to the Nepal section.
+# Stories about Nepal from world sources are moved to the Nepal section, and
+# stories from Nepali outlets that name another country (and no Nepali place)
+# go to World.
 nepal_words: [nepal, kathmandu, pokhara, lalitpur, bhaktapur, biratnagar, birgunj, everest, himalaya, terai,
               नेपाल, काठमाडौं, पोखरा, ललितपुर, भक्तपुर, विराटनगर, वीरगञ्ज, सगरमाथा, हिमाल, तराई]
+foreign_words: [india, china, pakistan, bangladesh, sri lanka, bhutan, afghanistan, indonesia, japan, korea, russia,
+                ukraine, israel, gaza, iran, iraq, syria, saudi, qatar, uae, dubai, yemen, turkey, egypt, europe, uk,
+                britain, france, germany, spain, italy, america, united states, us president, canada, australia,
+                brazil, mexico, peru, africa, myanmar, thailand, malaysia, philippines, vietnam,
+                भारत, चीनको, चीनले, चीनमा, चिनियाँ, पाकिस्तान, बंगलादेश, श्रीलंका, भुटान, अफगानिस्तान, इन्डोनेसिया,
+                जापान, कोरिया, रुसको, रुसले, रुसमा, रुसी, युक्रेन, इजरायल, गाजामा, गाजाको, गाजाले, इरान, इराक, सिरिया, साउदी, कतार, युएई, दुबई, यमन, टर्की, इजिप्ट, युरोप,
+                बेलायत, फ्रान्स, जर्मनी, स्पेन, इटाली, अमेरिका, क्यानडा, अष्ट्रेलिया, ब्राजिल, मेक्सिको, पेरु, अफ्रिका,
+                म्यानमार, थाइल्यान्ड, मलेसिया, फिलिपिन्स, भियतनाम]
 
 bulletins:
   times: ["06:00", "12:00", "17:00", "21:00"]   # Nepal time; add more times to post more often

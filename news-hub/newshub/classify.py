@@ -37,10 +37,16 @@ def categorize(it, cfg):
 
 
 def region(it, cfg):
-    if it["region"] == "nepal":
-        return "nepal"
+    """Nepal or world. A story naming a Nepali place is Nepal news, wherever it was
+    published. A story from a Nepali outlet is too, unless it names another country
+    and no Nepali place: Nepali outlets publish world news as well."""
+    feed = it.setdefault("feed_region", it["region"])
     text = norm(it["title"] + " " + it["summary"])
-    return "nepal" if any(has_word(text, w) for w in cfg["nepal_words"]) else "world"
+    if any(has_word(text, w) for w in cfg["nepal_words"]):
+        return "nepal"
+    if feed == "nepal" and not any(has_word(text, w) for w in cfg.get("foreign_words", [])):
+        return "nepal"
+    return "world"
 
 
 def emergency_signal(it, cfg):

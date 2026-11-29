@@ -5,7 +5,7 @@
 # into the default branch (README.md, "Put it online"). Scheduled runs only
 # happen on the default branch.
 
-name: News Hub
+name: News Bell
 
 on:
   schedule:
