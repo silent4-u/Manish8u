@@ -496,7 +496,6 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     tz = ZoneInfo(cfg["site"]["timezone"])
     now = datetime.now(tz)
-    lang = cfg["video"]["language"]
     intro_t, lines, outro_t = narration(cfg, kind, stories, now)
     made = {}
     with tempfile.TemporaryDirectory() as tmp:
@@ -504,7 +503,8 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None):
         voices, engine = [], None
         for i, text in enumerate([intro_t] + lines + [outro_t]):
             p = tmp / f"v{i}.wav"
-            engine = speak(text, lang, cfg, p, log)
+            words = text if isinstance(text, str) else " ".join(text)
+            engine = speak(text, "ne" if has_devanagari(words) else "en", cfg, p, log)   # the voice for the script
             voices.append(read_wav(p))
         log(f"  voice: {engine}")
         durs = [max(3.2, len(voices[0]) / SR + 0.8)]

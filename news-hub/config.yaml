@@ -103,7 +103,8 @@ emergency:
   max_age_hours: 3        # only alert on news this fresh
   words: [earthquake, tsunami, flood, flash flood, landslide, avalanche, cyclone, wildfire, explosion, blast,
           plane crash, bus accident, collapse, evacuation, state of emergency, curfew, glacial lake, outburst,
-          भूकम्प, सुनामी, बाढी, पहिरो, हिमपहिरो, विस्फोट, दुर्घटना, कर्फ्यु, संकटकाल, हिमताल]
+          भूकम्प, सुनामी, बाढी, पहिरो, हिमपहिरो, विस्फोट, बस दुर्घटना, विमान दुर्घटना, हवाई दुर्घटना, कर्फ्यु,
+          संकटकाल, हिमताल]     # not plain दुर्घटना: everyday road accidents go out as ordinary cards
   usgs_nepal_magnitude: 4.0    # quakes in or near Nepal at least this strong
   usgs_world_magnitude: 6.5    # quakes anywhere at least this strong
   gdacs_levels: [Red, Orange]

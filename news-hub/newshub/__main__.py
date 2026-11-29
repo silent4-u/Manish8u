@@ -177,7 +177,9 @@ def run(args):
             continue
         post = alert_post(g, cfg)
         print(f"  ALERT ({len(g['sources'])} sources{', official' if g['official'] else ''}): {g['lead']['title']}")
-        videos = make_video(cfg, "alert", [g["lead"]], g["sources"])
+        lead = g["lead"]
+        vcfg = cfg if readable(lead, cfg) else dict(cfg, video=dict(cfg["video"], language=lead.get("lang", "en")))
+        videos = make_video(vcfg, "alert", [lead], g["sources"])
         if mode == "auto" and g in confirmed:
             publish.publish(post, videos, cfg, state, dry_run=not args.publish)
         else:
