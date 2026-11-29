@@ -77,6 +77,9 @@ def parse_rss(content, feed):
         if feed.get("kind") == "gdacs":
             level = e.get("gdacs_alertlevel") or ""
             extra = {"alert_level": level.strip().title()}
+        dated = bool(e.get("published_parsed") or e.get("updated_parsed"))
+        if not dated:
+            extra["undated"] = True               # its time is only when we saw it: never posted as today's news
         out.append(item(feed, title, link, e.get("summary", ""), entry_time(e), **extra))
     return out
 

@@ -6,6 +6,7 @@ site:
   name_ne: "न्युज बेल"
   tagline: "Nepal and world news, gathered every 15 minutes"
   base_url: "https://silent4-u.github.io/Manish8u/"  # the GitHub Pages address of the repo it runs in
+  facebook: "News Bell"   # the Facebook Page's name: videos and TikTok captions send people there for details
   website: false          # true once Pages is on: videos and posts then point to the website;
                           # false: they say "read the details in the post", which carries every story in full
   timezone: "Asia/Kathmandu"
@@ -81,6 +82,7 @@ bulletins:
                           # (GitHub's scheduled runs are often 5-30 minutes late)
   stories: 5
   nepal_stories: 3        # how many of them are from Nepal
+  min_stories: 3          # only today's news (Nepal time) is used; with fewer stories than this, no bulletin
 
 # News cards: a photo post for each story that several outlets confirm, in the
 # short, frequent style of Nepali social news pages. Posted to Facebook (and
@@ -141,7 +143,12 @@ ai:
 # its secrets are set (README.md lists them); otherwise it is skipped.
 publish:
   youtube: {enabled: true, privacy: public}            # the vertical video as a YouTube Short
-  tiktok: {enabled: true, mode: direct, privacy: PUBLIC_TO_EVERYONE}
+  tiktok:
+    enabled: true
+    mode: direct          # direct: posted with its caption (private until TikTok audits the app)
+                          # draft:  sent to the TikTok app's inbox; you add a caption and tap post
+    privacy: PUBLIC_TO_EVERYONE
+    redirect_uri: "https://silent4-u.github.io/Manish8u/auth.html"   # must match the TikTok app's setting
                        # direct: posted at once (private until TikTok's app audit is passed)
                        # draft:  sent to the TikTok app's inbox; you tap post (no audit needed)
   facebook: {enabled: true, graph_version: v21.0}      # a Facebook Page: the video as a Reel, plus a link post

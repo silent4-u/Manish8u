@@ -310,8 +310,9 @@ class Renderer:
             lab = self.label("FULL STORIES", "पूरा समाचार")
             text = website(self.cfg)
         else:
+            page = self.cfg["site"].get("facebook", self.cfg["site"]["name"])
             lab = self.label("FULL DETAILS", "विस्तृत विवरण")
-            text = self.label("Read every story in the post below", "सबै समाचार तलको पोस्टमा पढ्नुहोस्")
+            text = self.label(f"In the post, and on Facebook: {page}", f"पोस्टमा र फेसबुक पेज '{page}' मा")
         size, lines = fit(d, text, w - 48, (40, 32), 2)
         y1 = L["ticker"] - 36
         y0 = y1 - (100 + int(len(lines) * size * 1.3))
@@ -355,8 +356,8 @@ class Renderer:
         if website(self.cfg):
             t1, gold = self.label("For more news", "थप समाचारका लागि"), website(self.cfg)
         else:
-            t1 = self.label("Full details in the post below", "विस्तृत विवरण तलको पोस्टमा")
-            gold = f'{site["name_ne"]}  ·  {site["name"]}'
+            t1 = self.label("Full details in the post and on Facebook", "विस्तृत विवरण पोस्टमा र फेसबुकमा")
+            gold = f'Facebook: {site.get("facebook", site["name"])}'
         put(d, (self.W / 2, cy), t1, int(self.W * 0.055), True, anchor="mm")
         put(d, (self.W / 2, cy + self.W * 0.09), gold, int(self.W * 0.045), True, fill=GOLD, anchor="mm")
         t2 = self.label(f"Follow {self.cfg['video']['handles']}", f"फलो गर्नुहोस् {self.cfg['video']['handles']}")
@@ -497,8 +498,8 @@ def narration(cfg, kind, stories, now):
     if website(cfg):
         outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
     else:
-        outro = ("विस्तृत समाचार तलको पोस्टमा पढ्नुहोस्। थप समाचारका लागि न्युज बेललाई फलो गर्नुहोस्।" if ne else
-                 f"Read the full details in the post below, and follow {site['name']} for more news.")
+        outro = ("विस्तृत समाचार पोस्टमा र हाम्रो फेसबुक पेज न्युज बेलमा पढ्नुहोस्। थप समाचारका लागि फलो गर्नुहोस्।" if ne
+                 else f"Read the full details in the post and on our Facebook page, {site['name']}. Follow for more news.")
     return intro, lines, outro
 
 
