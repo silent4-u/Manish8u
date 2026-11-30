@@ -248,6 +248,13 @@ their statement. Tenders, purchases, job and transfer notices and greetings are
 skipped (`notices.skip_words`). A notice whose title only says "प्रेस विज्ञप्ति" is
 posted with its own text, or skipped when it has none.
 
+A notice card shows the notice's own text in small letters under the headline.
+When the website gives the notice a photo (Congress, UML and RSP do; the
+ministries' pages show only their logo), the card shows it at the top, credited
+("तस्बिर: नेपाली कांग्रेस"). A tall picture, such as a scanned letter, is shown
+whole. News outlets' photos are never used: they belong to the outlets and their
+photographers.
+
 These sites have no RSS feeds, so `kind: page` reads the web page itself with a
 pattern (`item`) for one notice; RSP's site has a JSON API (`kind: json`). A
 site that changes its layout shows `0 stories` in the run log: its pattern then

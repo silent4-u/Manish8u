@@ -175,7 +175,7 @@ def notice_item(feed, title, link, summary, when, time_known):
 
 def parse_page(content, feed):
     """A notice list on a web page. feed["item"] is a regular expression with named groups
-    link and title, and optionally date and summary; one match is one notice."""
+    link and title, and optionally date, summary and image; one match is one notice."""
     page = content.decode("utf-8", errors="replace")
     out, seen = [], set()
     for m in re.finditer(feed["item"], page, re.S):
@@ -186,13 +186,16 @@ def parse_page(content, feed):
             continue
         seen.add(link)
         when, known = find_date(g.get("date") or "")
-        out.append(notice_item(feed, title, link, g.get("summary") or "", when, known))
+        it = notice_item(feed, title, link, g.get("summary") or "", when, known)
+        if g.get("image"):
+            it["image"] = urljoin(feed["url"], html.unescape(g["image"].strip()))
+        out.append(it)
     return out[:30]
 
 
 def parse_json(content, feed):
     """A notice list from a website's JSON API. feed: items (the list's key), title, date
-    (an ISO time), summary (optional), link (an address with {field} placeholders)."""
+    (an ISO time), summary and image (optional), link (an address with {field} placeholders)."""
     data = json.loads(content)
     rows = data.get(feed.get("items", "results"), []) if isinstance(data, dict) else data
     out = []
@@ -208,7 +211,10 @@ def parse_json(content, feed):
             link = feed["link"].format(**{k: v for k, v in r.items() if isinstance(v, (str, int))})
         except KeyError:                            # a row without the fields its address needs
             continue
-        out.append(notice_item(feed, title, link, summary, when, True))
+        it = notice_item(feed, title, link, summary, when, True)
+        if feed.get("image") and isinstance(r.get(feed["image"]), str) and r[feed["image"]].strip():
+            it["image"] = urljoin(feed["url"], r[feed["image"]].strip())
+        out.append(it)
     return out
 
 

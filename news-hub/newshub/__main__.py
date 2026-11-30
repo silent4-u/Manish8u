@@ -140,8 +140,6 @@ def card_post(s, cluster, cfg, lang):
         text += ["", summ]
     if show_sources(cfg):
         text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
-    else:
-        text += ["", "✓ पुष्टि भएको समाचार" if ne else "✓ Verified news"]
     text += ["", "#NewsBell #NepalNews #Nepal" + ("" if s["region"] == "nepal" else " #WorldNews")]
     return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else "",
             "tags": ["NewsBell", "NepalNews", "Nepal"]}
