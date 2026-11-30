@@ -200,11 +200,19 @@ Set `video.voice.allow_robotic: true` to use the robotic espeak-ng voice instead
 - **X**: set `x.enabled: true` and save `X_API_KEY`, `X_API_SECRET`,
   `X_ACCESS_TOKEN` and `X_ACCESS_SECRET`. Posting through X's API may need a
   paid plan.
-- **Claude**: save `ANTHROPIC_API_KEY` (from
-  [console.anthropic.com](https://console.anthropic.com/)). Claude then sorts
-  stories, judges emergencies and writes the English and Nepali summaries
-  and headlines. Without it, keyword rules sort the stories and the site uses the
-  feeds' own teasers. Settings are under `ai:` in `config.yaml`.
+- **Claude** (the short detail under each headline): save `ANTHROPIC_API_KEY`
+  (from [console.anthropic.com](https://console.anthropic.com/), which needs a
+  little prepaid credit). Claude then writes News Bell's own short Nepali detail
+  for each of today's stories, its Nepali headline, and keywords for its photo.
+  It also sorts stories and judges emergencies. It uses the low-cost Haiku model
+  and only today's stories that can be posted, never a party's own statement.
+  Without it, keyword rules sort the stories and news posts show the headline
+  only. Settings are under `ai:` in `config.yaml`.
+- **Photos** (Pexels): save `PEXELS_API_KEY` (free, from
+  [pexels.com/api](https://www.pexels.com/api/)). A card whose story has no
+  photo of its own then gets a stock photo of the subject, credited to its
+  photographer and marked **प्रतीकात्मक तस्बिर** (symbolic photo) on the card and
+  in the caption. Party statements never get one. Settings are under `photos:`.
 
 ## Settings worth knowing (`config.yaml`)
 
@@ -247,6 +255,13 @@ Who issued a notice is always named, even with `posts.show_sources: false`: it i
 their statement. Tenders, purchases, job and transfer notices and greetings are
 skipped (`notices.skip_words`). A notice whose title only says "प्रेस विज्ञप्ति" is
 posted with its own text, or skipped when it has none.
+
+A notice card shows the notice's own text in small letters under the headline.
+When the website gives the notice a photo (Congress, UML and RSP do; the
+ministries' pages show only their logo), the card shows it at the top, credited
+("तस्बिर: नेपाली कांग्रेस"). A tall picture, such as a scanned letter, is shown
+whole. News outlets' photos are never used: they belong to the outlets and their
+photographers.
 
 These sites have no RSS feeds, so `kind: page` reads the web page itself with a
 pattern (`item`) for one notice; RSP's site has a JSON API (`kind: json`). A

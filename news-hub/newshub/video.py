@@ -301,9 +301,7 @@ class Renderer:
         if self.H < self.W:
             return False
         x, w = L["x"], L["w"]
-        if self.kind == "alert" and not show_sources(self.cfg):
-            lab, text = self.label("VERIFIED", "पुष्टि"), self.label("This story has been verified", "यो समाचार पुष्टि भएको हो")
-        elif self.kind == "alert":
+        if self.kind == "alert" and show_sources(self.cfg):
             many = len(self.sources) > 1
             lab = self.label("CONFIRMED BY" if many else "REPORTED BY", "पुष्टि गर्ने स्रोत" if many else "स्रोत")
             text = "  ·  ".join(self.sources)

@@ -30,9 +30,10 @@ feeds:
   - {name: GDACS, url: "https://www.gdacs.org/xml/rss.xml", region: world, lang: en, kind: gdacs, category: disaster}
 
   # Official notices from the offices' own websites (kind: page reads a web page's
-  # notice list: `item` matches one notice, with the named parts link, title, date and
-  # summary). A notice counts as a confirming source for news, and a newsworthy one is
-  # posted on its own as a "सरकारी सूचना" naming the office (config.yaml, notices).
+  # notice list: `item` matches one notice, with the named parts link, title, date,
+  # summary and image). A notice counts as a confirming source for news, and a
+  # newsworthy one is posted on its own as a "सरकारी सूचना" naming the office
+  # (config.yaml, notices). The offices' list pages show only their logo, not photos.
   # Websites change their layout now and then: when a feed here keeps reporting 0
   # stories in the log, its `item` pattern needs updating.
   - name: गृह मन्त्रालय
@@ -76,6 +77,7 @@ feeds:
     title: titleNp
     date: createdAt
     summary: detail
+    image: coverImage
     link: "https://rspnepal.org/news/{slug}"
   - name: नेपाली कांग्रेस
     url: "https://nepalicongress.org/news/"
@@ -84,7 +86,7 @@ feeds:
     kind: page
     issuer: party
     category: politics
-    item: '>\s*(?P<date>[०-९]{1,2} [ऀ-ॿ]+ [०-९]{4})\s*</div>\s*<div[^>]*>[^<]*</div>\s*</div>\s*<a href="(?P<link>/news/[^"]+/)">\s*<h2[^>]*>(?P<title>[^<]+)</h2>'
+    item: '(?:<img src="(?P<image>[^"]+)"[^>]*>\s*</a>\s*<div[^>]*>\s*<div[^>]*)?>\s*(?P<date>[०-९]{1,2} [ऀ-ॿ]+ [०-९]{4})\s*</div>\s*<div[^>]*>[^<]*</div>\s*</div>\s*<a href="(?P<link>/news/[^"]+/)">\s*<h2[^>]*>(?P<title>[^<]+)</h2>'
   - name: नेकपा (एमाले)
     url: "https://cpnuml.org/news/latest"
     region: nepal
@@ -92,4 +94,4 @@ feeds:
     kind: page
     issuer: party
     category: politics
-    item: '<a href="(?P<link>/news/latest/\d+)"[^>]*>[\s\S]{0,2500}?<h3[^>]*>(?P<title>[^<]+)</h3>\s*<p[^>]*>(?P<date>[\s\S]{0,200}?)</p>\s*<p[^>]*>(?P<summary>[^<]*)</p>'
+    item: '<a href="(?P<link>/news/latest/\d+)"[^>]*>(?:\s*<div[^>]*>\s*<img src="(?P<image>[^"]+)")?[\s\S]{0,2500}?<h3[^>]*>(?P<title>[^<]+)</h3>\s*<p[^>]*>(?P<date>[\s\S]{0,200}?)</p>\s*<p[^>]*>(?P<summary>[^<]*)</p>'

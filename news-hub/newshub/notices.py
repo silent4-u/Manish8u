@@ -63,6 +63,8 @@ def post(s, cfg, lang):
         lines += ["", f"✓ {s['source']}को आधिकारिक वेबसाइटबाट"]
     if cfg["posts"].get("show_sources") and s.get("link"):
         lines.append(s["link"])
+    if s.get("photo") == "symbolic":
+        lines += ["", "📷 प्रतीकात्मक तस्बिर"]
     lines += ["", "#NewsBell #Nepal " + ("#राजनीति #NepalPolitics" if party else "#सरकारीसूचना #NepalGovernment")]
     return {"title": f"{LABEL[s['issuer']]}: {title}"[:95], "caption": "\n".join(lines), "link": s.get("link", ""),
             "tags": ["NewsBell", "Nepal"]}
