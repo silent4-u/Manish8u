@@ -21,7 +21,7 @@ import nepali_datetime
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from . import website
+from . import outlet_summaries, show_sources, website
 from .site import bs_label
 from .tts import read_wav, speak
 
@@ -200,9 +200,10 @@ class Renderer:
 
     def txt(self, story, key):
         ai = story.get("ai") or {}
-        if self.ne:
-            return ai.get({"title": "title_ne", "summary": "summary_ne"}[key]) or story[key]
-        return (ai.get("summary_en") or story["summary"]) if key == "summary" else (ai.get("title_en") or story["title"])
+        if key == "summary":
+            own = story["summary"] if outlet_summaries(self.cfg) else ""
+            return ai.get("summary_ne" if self.ne else "summary_en") or own
+        return ai.get("title_ne" if self.ne else "title_en") or story["title"]
 
     def label(self, en, ne):
         return ne if self.ne else en
@@ -237,7 +238,7 @@ class Renderer:
     def make_ticker(self):
         th = self.L["tick_h"]
         heads = [clean_text(self.txt(s, "title")) for s in self.stories] or [self.cfg["site"]["tagline"]]
-        if self.kind == "alert":
+        if self.kind == "alert" and show_sources(self.cfg):
             heads.append(self.label("Reported by: ", "स्रोत: ") + ", ".join(self.sources))
         text = "   •   ".join(heads) + "   •   "
         size = int(th * 0.44)
@@ -285,8 +286,9 @@ class Renderer:
             sy += int(ss * 1.4)
         # an alert's sources go in the CONFIRMED BY card when it fits; otherwise a Source line
         if not (self.kind == "alert" and self.up_next(d2, idx, total, sy + 30)):
-            src = self.label("Source: ", "स्रोत: ") + s["source"]
-            put(d2, (x, sy + 24), src, 34, True, fill=GOLD)
+            if show_sources(self.cfg):
+                src = self.label("Source: ", "स्रोत: ") + s["source"]
+                put(d2, (x, sy + 24), src, 34, True, fill=GOLD)
             if self.kind != "alert":
                 self.up_next(d2, idx, total, sy + 100)
         return head, summ, under_y
@@ -299,7 +301,9 @@ class Renderer:
         if self.H < self.W:
             return False
         x, w = L["x"], L["w"]
-        if self.kind == "alert":
+        if self.kind == "alert" and not show_sources(self.cfg):
+            lab, text = self.label("VERIFIED", "पुष्टि"), self.label("This story has been verified", "यो समाचार पुष्टि भएको हो")
+        elif self.kind == "alert":
             many = len(self.sources) > 1
             lab = self.label("CONFIRMED BY" if many else "REPORTED BY", "पुष्टि गर्ने स्रोत" if many else "स्रोत")
             text = "  ·  ".join(self.sources)

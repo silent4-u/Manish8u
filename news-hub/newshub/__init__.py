@@ -16,6 +16,18 @@ def load_config():
     return cfg
 
 
+def show_sources(cfg):
+    """Whether posts name the outlets and link to them (posts.show_sources)."""
+    return cfg.get("posts", {}).get("show_sources", True)
+
+
+def outlet_summaries(cfg):
+    """Whether an outlet's own teaser may be used as a story's summary. With sources
+    hidden it is not: an outlet's sentences without credit would be copying, so a
+    story then shows only News Bell's own summary (written by Claude) or none."""
+    return cfg.get("posts", {}).get("outlet_summaries", True) and show_sources(cfg)
+
+
 def website(cfg):
     """The website's address as shown to viewers ("silent4-u.github.io/Manish8u"), or
     None while there is no website (site.website: false): then videos and posts

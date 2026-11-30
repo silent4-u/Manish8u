@@ -2,8 +2,8 @@
    python -m newshub auth youtube|tiktok|facebook      (one-time logins, on your own computer)
 
 One run: collect -> sort (and summarise, with Claude) -> emergency alerts ->
-a news card, if a newly confirmed story is due -> the bulletin, if one is due
--> rebuild the website. GitHub Actions runs it
+a news card, if a newly confirmed story is due -> new government and party
+notices -> the bulletin, if one is due -> rebuild the website. GitHub Actions runs it
 every 15 minutes. Without --publish nothing is posted: posts are printed.
 """
 
@@ -14,8 +14,8 @@ from zoneinfo import ZoneInfo
 
 import nepali_datetime
 
-from . import DATA, load_config, website
-from . import ai, publish, samples, site, store
+from . import DATA, load_config, outlet_summaries, show_sources, website
+from . import ai, notices, publish, samples, site, store
 from .site import bs_label
 from .classify import find_emergencies, rank, same_event, sort_story, today, verified
 from .collect import collect, merge
@@ -50,7 +50,8 @@ def short_caption(title_line, headlines, cfg, tags):
 def details(s, cfg, limit=180):
     """A story's summary in the video's language: Claude's, or the outlet's own
     teaser when the story is in that language; shortened for captions."""
-    text = summary(s, cfg) or (s["summary"] if s.get("lang") == cfg["video"]["language"] else "")
+    own = s["summary"] if outlet_summaries(cfg) and s.get("lang") == cfg["video"]["language"] else ""
+    text = summary(s, cfg) or own
     text = text.replace(" (Sample story, made up for testing.)", "").strip()
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
 
@@ -71,7 +72,8 @@ def bulletin_post(stories, cfg, now):
         lines.append(f"{i}. {headline(s, cfg).replace('[SAMPLE] ', '')}")
         if details(s, cfg):
             lines.append(details(s, cfg))
-        lines.append(("स्रोत: " if ne else "Source: ") + s["source"] + (f" · {s['link']}" if s.get("link") else ""))
+        if show_sources(cfg):
+            lines.append(("स्रोत: " if ne else "Source: ") + s["source"] + (f" · {s['link']}" if s.get("link") else ""))
         lines.append("")
     if website(cfg):
         lines.append(("थप समाचार: " if ne else "More news: ") + site_cfg["base_url"])
@@ -92,12 +94,14 @@ def alert_post(group, cfg):
     text = [f"🚨 {tag}: {headline(s, cfg)}"]
     if details(s, cfg, 400):
         text += ["", details(s, cfg, 400)]
-    text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
-    text += [st["link"] for st in group["stories"] if st.get("link") and not st.get("official")][:3]
+    if show_sources(cfg):
+        text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
+        text += [st["link"] for st in group["stories"] if st.get("link") and not st.get("official")][:3]
     text += ["", "#BreakingNews #Nepal #NewsBell"]
-    short = "\n".join([f"🚨 {tag}: {headline(s, cfg)}", "", details(s, cfg, 220), "",
-                        ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"]), "", more_on_facebook(cfg),
-                        "#BreakingNews #Nepal #NewsBell #fyp"])
+    short = [f"🚨 {tag}: {headline(s, cfg)}", "", details(s, cfg, 220)]
+    if show_sources(cfg):
+        short += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
+    short = "\n".join(short + ["", more_on_facebook(cfg), "#BreakingNews #Nepal #NewsBell #fyp"])
     return {"title": f"{tag}: {headline(s, cfg)}"[:95], "caption": "\n".join(text), "short_caption": short,
             "link": s["link"],
             "tags": ["BreakingNews", "Nepal", "News"]}
@@ -125,7 +129,8 @@ def card_post(s, cluster, cfg, lang):
     ai = s.get("ai") or {}
     ne = lang == "ne"
     title = (ai.get("title_ne") if ne else ai.get("title_en")) or s["title"]
-    summ = (ai.get("summary_ne") if ne else ai.get("summary_en")) or (s["summary"] if s.get("lang") == lang else "")
+    summ = (ai.get("summary_ne") if ne else ai.get("summary_en")) or (
+        s["summary"] if outlet_summaries(cfg) and s.get("lang") == lang else "")
     links = []
     for st in cluster["stories"]:
         if st.get("link") and st["link"] not in links and len(links) < 3:
@@ -133,7 +138,10 @@ def card_post(s, cluster, cfg, lang):
     text = [title]
     if summ:
         text += ["", summ]
-    text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
+    if show_sources(cfg):
+        text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
+    else:
+        text += ["", "✓ पुष्टि भएको समाचार" if ne else "✓ Verified news"]
     text += ["", "#NewsBell #NepalNews #Nepal" + ("" if s["region"] == "nepal" else " #WorldNews")]
     return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else "",
             "tags": ["NewsBell", "NepalNews", "Nepal"]}
@@ -190,7 +198,8 @@ def cards_step(items, cfg, state, now, dry_run):
                 continue                                # e.g. Nepali only: wait for a Nepali report
             lang = "en"
             readable_ones = cl["stories"]
-        lead = max(readable_ones, key=lambda s: (s["region"] == "nepal", len(s["summary"])))
+        # a news report leads the card; an office's notice in the group is one of its sources
+        lead = max(readable_ones, key=lambda s: (not s.get("issuer"), s["region"] == "nepal", len(s["summary"])))
         from . import cards
         img = cards.card(lead, cfg, DATA / "cards" / f"{lead['id'][:16]}.png", lang, cl["sources"], breaking)
         print(f"  card ({len(cl['sources'])} sources{', breaking' if breaking else ''}): {lead['title'][:80]}")
@@ -207,11 +216,12 @@ def cards_step(items, cfg, state, now, dry_run):
 
 def pick_bulletin(items, cfg, used=()):
     """The bulletin's stories: Nepal first, then world, one story per event, no bare
-    USGS/GDACS lines, and stories in the video's language when there are enough."""
+    USGS/GDACS lines or office and party notices (they are posted as their own cards),
+    and stories in the video's language when there are enough."""
     b = cfg["bulletins"]
     tz = ZoneInfo(cfg["site"]["timezone"])
     pool = {k: s for k, s in items.items()               # today's news, not already in an earlier bulletin
-            if not s.get("official") and today(s, tz) and k not in used}
+            if not s.get("official") and not s.get("issuer") and today(s, tz) and k not in used}
     nice = {k: s for k, s in pool.items() if readable(s, cfg)}
     if b.get("language_only") or len(nice) >= b.get("min_stories", 3):   # only stories in the video's language
         pool = nice
@@ -243,7 +253,7 @@ def run(args):
     feeds = samples.write(tempfile.mkdtemp()) if args.samples else cfg["feeds"]
     print("Collecting:")
     new, _ = collect(feeds)
-    added = merge(items, new)
+    added = merge(items, notices.screen(new, cfg))
     print(f"  {len(added)} new stories, {len(items)} in total")
     ai.enrich([s for s in items.values() if "ai" not in s], cfg)
     for s in items.values():
@@ -279,6 +289,8 @@ def run(args):
     if not args.no_cards:
         print("News cards:")
         cards_step(items, cfg, state, now, dry_run=not args.publish)
+        print("Government and party notices:")
+        notices.step(items, cfg, state, now, not args.publish, publish.publish_card)
 
     slot = bulletin_due(cfg, state, now) or (now.strftime("%Y-%m-%d %H:%M") if args.bulletin else None)
     if slot:
