@@ -10,10 +10,14 @@ outlet but its name.
 A notice from a government office's or party's own website (notices.py) gets a
 "सरकारी सूचना" or "पार्टी विज्ञप्ति" label and always names who issued it, with
 the notice's own text and, when its website has one, its own photo (credited):
-it is their statement, quoted as theirs. News outlets' photos are never used.
+it is their statement, quoted as theirs. A story without a photo of its own gets a
+stock photo marked "प्रतीकात्मक तस्बिर" (symbolic photo), when photos.symbolic is on.
+News outlets' photos are never used.
 """
 
 import io
+import json
+import os
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -21,7 +25,7 @@ from zoneinfo import ZoneInfo
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-from . import outlet_summaries, show_sources
+from . import DATA, outlet_summaries, show_sources
 from .collect import UA
 from .store import parse_time
 from .video import GOLD, RED, WHITE, clean_text, fit, globe_frames, gradient, put, width, wrap
@@ -30,6 +34,7 @@ W, H = 1080, 1350
 PHOTO_H = 470                 # the photo band under the channel bar, when the story has a photo
 MAX_PHOTO = 8_000_000         # bytes
 DETAIL = 34                   # the detail under the headline: small letters
+SYMBOLIC = "प्रतीकात्मक तस्बिर"   # "symbolic photo": a stock picture, not of the event itself
 
 
 def bell(d, cx, cy, h, fill=WHITE):
@@ -75,6 +80,40 @@ def photo(url, w, h):
     return ImageOps.fit(src, (w, h), centering=(0.5, 0.4))
 
 
+def symbolic(s, cfg):
+    """A stock photo of the story's subject from Pexels (free; needs PEXELS_API_KEY) and its
+    credit, or (None, None). The keywords are Claude's (photo_en), else the section's.
+    Never for a party's statement, and never a photo used on a recent card."""
+    p, key = cfg.get("photos", {}), os.environ.get("PEXELS_API_KEY")
+    if not p.get("symbolic") or not key or s.get("issuer") == "party":
+        return None, None
+    queries = p.get("queries", {})
+    query = ((s.get("ai") or {}).get("photo_en") or "").strip() or queries.get(
+        "gov" if s.get("issuer") == "gov" else s.get("category"), queries.get("general", "news"))
+    used_file = DATA / "photos_used.json"
+    try:
+        used = json.loads(used_file.read_text())
+    except (OSError, ValueError):
+        used = []
+    try:
+        r = requests.get("https://api.pexels.com/v1/search", timeout=20,
+                         params={"query": query, "per_page": 15, "orientation": "landscape"},
+                         headers={"Authorization": key, "User-Agent": UA})
+        r.raise_for_status()
+        found = r.json().get("photos") or []
+    except Exception:                            # no symbolic photo is fine
+        return None, None
+    for ph in found:
+        if ph.get("id") in used:
+            continue
+        pic = photo((ph.get("src") or {}).get("large2x") or (ph.get("src") or {}).get("large"), W, PHOTO_H)
+        if pic:
+            used_file.parent.mkdir(parents=True, exist_ok=True)
+            used_file.write_text(json.dumps(([ph.get("id")] + used)[:300]))
+            return pic, f"{SYMBOLIC} · Pexels / {ph.get('photographer', '')}".rstrip(" /")
+    return None, None
+
+
 def texts(s, lang, cfg):
     ai = s.get("ai") or {}
     own = s["summary"] if (outlet_summaries(cfg) or s.get("issuer")) and s.get("lang") == lang else ""
@@ -109,12 +148,15 @@ def card(s, cfg, out, lang="en", verified_by=None, breaking=False):
     d.rectangle([0, 130, W, 138], fill=RED)
 
     notice = NOTICE.get(s.get("issuer"))
-    pic = photo(s.get("image"), W, PHOTO_H)
+    pic = photo(s.get("image"), W, PHOTO_H)              # its own photo (an office's or party's notice)
+    credit = (("तस्बिर: " if ne else "Photo: ") + s["source"]) if pic else None
+    if not pic:
+        pic, credit = symbolic(s, cfg)                   # else a stock photo, marked as symbolic
+    s["photo"] = ("symbolic" if credit.startswith(SYMBOLIC) else "own") if pic else None
     y = 190
     if pic:                                              # the photo, with the labels on it
         img.paste(pic, (0, 138))
         d.rectangle([0, 138 + PHOTO_H - 120, W, 138 + PHOTO_H], fill=(0, 0, 0, 90))
-        credit = ("तस्बिर: " if ne else "Photo: ") + s["source"]
         cw = width(d, credit, 24, True) + 28
         d.rectangle([W - 24 - cw, 138 + PHOTO_H - 46, W - 24, 138 + PHOTO_H - 12], fill=(0, 0, 0, 160))
         put(d, (W - 38, 138 + PHOTO_H - 29), credit, 24, True, fill=(230, 235, 245), anchor="rm")

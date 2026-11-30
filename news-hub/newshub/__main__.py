@@ -97,6 +97,7 @@ def alert_post(group, cfg):
     if show_sources(cfg):
         text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
         text += [st["link"] for st in group["stories"] if st.get("link") and not st.get("official")][:3]
+    text += photo_note(s, ne)
     text += ["", "#BreakingNews #Nepal #NewsBell"]
     short = [f"🚨 {tag}: {headline(s, cfg)}", "", details(s, cfg, 220)]
     if show_sources(cfg):
@@ -124,6 +125,11 @@ def readable(s, cfg):
     return s.get("lang") == lang or bool((s.get("ai") or {}).get("title_ne" if lang == "ne" else "title_en"))
 
 
+def photo_note(s, ne=True):
+    """A caption line when the card's photo is a stock picture, not of the event."""
+    return ["", "📷 प्रतीकात्मक तस्बिर" if ne else "📷 Symbolic photo"] if s.get("photo") == "symbolic" else []
+
+
 def card_post(s, cluster, cfg, lang):
     """The caption for a news card: headline, summary, the outlets and their links."""
     ai = s.get("ai") or {}
@@ -140,6 +146,7 @@ def card_post(s, cluster, cfg, lang):
         text += ["", summ]
     if show_sources(cfg):
         text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
+    text += photo_note(s, ne)
     text += ["", "#NewsBell #NepalNews #Nepal" + ("" if s["region"] == "nepal" else " #WorldNews")]
     return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else "",
             "tags": ["NewsBell", "NepalNews", "Nepal"]}
@@ -253,7 +260,11 @@ def run(args):
     new, _ = collect(feeds)
     added = merge(items, notices.screen(new, cfg))
     print(f"  {len(added)} new stories, {len(items)} in total")
-    ai.enrich([s for s in items.values() if "ai" not in s], cfg)
+    # Claude summarises today's stories that can be posted, newest first; never a party's own
+    # statement, which is posted in its own words
+    todo = sorted((s for s in items.values() if "ai" not in s and not s.get("official")
+                   and s.get("issuer") != "party" and today(s, tz)), key=lambda s: s["published"], reverse=True)
+    ai.enrich(todo, cfg)
     for s in items.values():
         sort_story(s, cfg)
 

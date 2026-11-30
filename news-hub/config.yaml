@@ -119,6 +119,23 @@ notices:
   generic_titles: [हार्दिक अपिल, अपिल, प्रेस विज्ञप्ति, प्रेश विज्ञप्ती, विज्ञप्ति, विज्ञप्ती, प्रेस नोट, सूचना, जरुरी सूचना, शोक वक्तव्य,
                    समाचार, press release, press note, notice]
 
+# Photos on cards. An office's or party's notice shows its own photo when its website has
+# one. Otherwise a stock photo from Pexels (free, pexels.com/api; secret PEXELS_API_KEY)
+# marked "प्रतीकात्मक तस्बिर" (symbolic photo), never for a party's statement. News
+# outlets' photos are never used: they belong to the outlets and their photographers.
+photos:
+  symbolic: true
+  queries:                # what to search for when Claude gave no keywords (by section)
+    politics: parliament building
+    economy: money finance
+    disaster: rescue team
+    sports: sports stadium
+    technology: technology
+    health: hospital
+    entertainment: concert stage
+    gov: government office
+    general: newspaper
+
 emergency:
   # auto:   post at once when at least `min_sources` different sources report the
   #         same event within `window_hours`, or an official feed (USGS, GDACS) does.
@@ -158,7 +175,8 @@ video:
 
 ai:
   enabled: auto           # auto: on when ANTHROPIC_API_KEY is set
-  model: claude-opus-5-5
+  model: claude-haiku-5-5 # the low-cost model: short summaries need nothing bigger
+  fallbacks: false        # true only with a model that offers server-side fallback (Opus, Sonnet)
   effort: low
   batch: 15               # stories per request
   max_per_run: 60

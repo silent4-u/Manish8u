@@ -19,6 +19,9 @@ cases, sport, and minor or old incidents.
 that are in the headline and teaser. Never add facts, numbers or names that are not there.
 - title_en: the headline in plain English (keep it as it is if it is already good English).
 - title_ne and summary_ne: the headline and your summary in natural news-style Nepali (Devanagari).
+- photo_en: 2 to 4 English words to search a stock-photo library for a generic picture of the \
+story's subject: a scene, place or object, such as "road accident ambulance", "flooded village", \
+"parliament building", "cricket stadium". Never a named or specific real person.
 
 Keep every id exactly as given."""
 
@@ -41,8 +44,10 @@ def schema(cfg):
             "title_en": {"type": "string"},
             "title_ne": {"type": "string"},
             "summary_ne": {"type": "string"},
+            "photo_en": {"type": "string"},
         },
-        "required": ["id", "category", "region", "emergency", "title_en", "summary_en", "title_ne", "summary_ne"],
+        "required": ["id", "category", "region", "emergency", "title_en", "summary_en", "title_ne", "summary_ne",
+                     "photo_en"],
         "additionalProperties": False,
     }
     return {"type": "object", "properties": {"stories": {"type": "array", "items": story}},
@@ -62,12 +67,13 @@ def enrich(stories, cfg, log=print):
     for i in range(0, len(todo), cfg["ai"]["batch"]):
         batch = todo[i:i + cfg["ai"]["batch"]]
         payload = [{"id": s["id"], "headline": s["title"], "teaser": s["summary"], "source": s["source"]} for s in batch]
+        # a declined request re-run on another model, where the model offers it (Haiku doesn't)
+        fallback = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if cfg["ai"].get("fallbacks") else {}
         try:
             response = client.beta.messages.create(
                 model=cfg["ai"]["model"],
                 max_tokens=16000,
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
+                **fallback,
                 system=SYSTEM,
                 output_config={"effort": cfg["ai"]["effort"],
                                "format": {"type": "json_schema", "schema": schema(cfg)}},
@@ -97,7 +103,8 @@ def enrich(stories, cfg, log=print):
         for s in batch:
             r = results.get(s["id"])
             if r:
-                s["ai"] = {k: r[k] for k in ("category", "region", "emergency", "title_en", "summary_en", "title_ne", "summary_ne")}
+                s["ai"] = {k: r[k] for k in ("category", "region", "emergency", "title_en", "summary_en", "title_ne",
+                                             "summary_ne", "photo_en")}
                 done += 1
     log(f"  Claude summarised {done} stories")
     return done
