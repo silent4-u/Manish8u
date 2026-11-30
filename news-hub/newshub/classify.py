@@ -41,6 +41,8 @@ def region(it, cfg):
     published. A story from a Nepali outlet is too, unless it names another country
     and no Nepali place: Nepali outlets publish world news as well."""
     feed = it.setdefault("feed_region", it["region"])
+    if it.get("issuer"):                    # a Nepali office's or party's own notice
+        return feed
     text = norm(it["title"] + " " + it["summary"])
     if any(has_word(text, w) for w in cfg["nepal_words"]):
         return "nepal"
@@ -72,7 +74,8 @@ def emergency_signal(it, cfg):
 
 def sort_story(it, cfg):
     ai = it.get("ai") or {}
-    it["category"] = ai.get("category") or categorize(it, cfg)
+    party = it.get("issuer") == "party" and it.get("feed_category")      # a party's news is politics
+    it["category"] = party or ai.get("category") or categorize(it, cfg)
     it["region"] = ai.get("region") or region(it, cfg)
     it["signal"] = emergency_signal(it, cfg)
     return it
@@ -113,7 +116,7 @@ def find_emergencies(items, cfg, lang="en"):
     e = cfg["emergency"]
     now = now_utc()
     fresh = [it for it in items.values()
-             if it.get("signal") and not it.get("undated")
+             if it.get("signal") and not it.get("undated") and it.get("issuer") != "party"
              and now - parse_time(it["published"]) <= timedelta(hours=e["max_age_hours"])]
     window = timedelta(hours=e["window_hours"])
     groups = []
@@ -147,10 +150,12 @@ def today(it, tz, now=None):
 
 
 def verified(items, hours, min_sources, tz=None):
-    """Fresh news (not USGS/GDACS lines) that at least min_sources different outlets
-    carry, grouped by event, newest first: [{"key", "stories", "sources"}]."""
+    """Fresh news (not USGS/GDACS lines) that at least min_sources different sources
+    carry, grouped by event, newest first: [{"key", "stories", "sources"}]. A government
+    office's own notice counts as a source; a party's own news never does."""
     now = now_utc()
     fresh = sorted((it for it in items.values() if not it.get("official") and not it.get("undated")
+                    and it.get("issuer") != "party"
                     and now - parse_time(it["published"]) <= timedelta(hours=hours)
                     and (tz is None or today(it, tz, now))), key=lambda x: x["published"])
     groups = []

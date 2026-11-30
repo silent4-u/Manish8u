@@ -2,8 +2,8 @@
    python -m newshub auth youtube|tiktok|facebook      (one-time logins, on your own computer)
 
 One run: collect -> sort (and summarise, with Claude) -> emergency alerts ->
-a news card, if a newly confirmed story is due -> the bulletin, if one is due
--> rebuild the website. GitHub Actions runs it
+a news card, if a newly confirmed story is due -> new government and party
+notices -> the bulletin, if one is due -> rebuild the website. GitHub Actions runs it
 every 15 minutes. Without --publish nothing is posted: posts are printed.
 """
 
@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import nepali_datetime
 
 from . import DATA, load_config, outlet_summaries, show_sources, website
-from . import ai, publish, samples, site, store
+from . import ai, notices, publish, samples, site, store
 from .site import bs_label
 from .classify import find_emergencies, rank, same_event, sort_story, today, verified
 from .collect import collect, merge
@@ -198,7 +198,8 @@ def cards_step(items, cfg, state, now, dry_run):
                 continue                                # e.g. Nepali only: wait for a Nepali report
             lang = "en"
             readable_ones = cl["stories"]
-        lead = max(readable_ones, key=lambda s: (s["region"] == "nepal", len(s["summary"])))
+        # a news report leads the card; an office's notice in the group is one of its sources
+        lead = max(readable_ones, key=lambda s: (not s.get("issuer"), s["region"] == "nepal", len(s["summary"])))
         from . import cards
         img = cards.card(lead, cfg, DATA / "cards" / f"{lead['id'][:16]}.png", lang, cl["sources"], breaking)
         print(f"  card ({len(cl['sources'])} sources{', breaking' if breaking else ''}): {lead['title'][:80]}")
@@ -215,11 +216,12 @@ def cards_step(items, cfg, state, now, dry_run):
 
 def pick_bulletin(items, cfg, used=()):
     """The bulletin's stories: Nepal first, then world, one story per event, no bare
-    USGS/GDACS lines, and stories in the video's language when there are enough."""
+    USGS/GDACS lines or office and party notices (they are posted as their own cards),
+    and stories in the video's language when there are enough."""
     b = cfg["bulletins"]
     tz = ZoneInfo(cfg["site"]["timezone"])
     pool = {k: s for k, s in items.items()               # today's news, not already in an earlier bulletin
-            if not s.get("official") and today(s, tz) and k not in used}
+            if not s.get("official") and not s.get("issuer") and today(s, tz) and k not in used}
     nice = {k: s for k, s in pool.items() if readable(s, cfg)}
     if b.get("language_only") or len(nice) >= b.get("min_stories", 3):   # only stories in the video's language
         pool = nice
@@ -251,7 +253,7 @@ def run(args):
     feeds = samples.write(tempfile.mkdtemp()) if args.samples else cfg["feeds"]
     print("Collecting:")
     new, _ = collect(feeds)
-    added = merge(items, new)
+    added = merge(items, notices.screen(new, cfg))
     print(f"  {len(added)} new stories, {len(items)} in total")
     ai.enrich([s for s in items.values() if "ai" not in s], cfg)
     for s in items.values():
@@ -287,6 +289,8 @@ def run(args):
     if not args.no_cards:
         print("News cards:")
         cards_step(items, cfg, state, now, dry_run=not args.publish)
+        print("Government and party notices:")
+        notices.step(items, cfg, state, now, not args.publish, publish.publish_card)
 
     slot = bulletin_due(cfg, state, now) or (now.strftime("%Y-%m-%d %H:%M") if args.bulletin else None)
     if slot:

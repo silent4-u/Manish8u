@@ -3,7 +3,8 @@
 A news website that runs itself. Every 15 minutes it:
 
 1. **Collects** headlines from Nepali and world news feeds (16 to start with, in
-   `feeds.yaml`), plus the official USGS earthquake and GDACS disaster feeds.
+   `feeds.yaml`), plus the official USGS earthquake and GDACS disaster feeds,
+   and the notices on government offices' and political parties' own websites.
 2. **Sorts** them into Nepal / World and seven sections: politics, economy,
    disaster & weather, sports, technology, health and entertainment. It uses
    English and Nepali keywords, or Claude when an API key is set. Claude also
@@ -16,7 +17,10 @@ A news website that runs itself. Every 15 minutes it:
 4. **Posts breaking news immediately**, as the same kind of post marked
    ताजा खबर. Breaking news is an emergency that two sources, or an official
    feed (a strong quake near Nepal, a GDACS red or orange alert), confirm.
-5. **Makes four video bulletins a day**, the only videos, at 06:00, 12:00,
+5. **Posts government and party notices** from the offices' and parties' own
+   websites, as cards labelled सरकारी सूचना or पार्टी विज्ञप्ति that name who
+   issued them ("Government and party notices" below).
+6. **Makes four video bulletins a day**, the only videos, at 06:00, 12:00,
    17:00 and 21:00 Nepal time. Each gathers today's news since the last one,
    never repeating a story. They are in Nepali, vertical 1080×1920, and go to
    Facebook Reels and TikTok (and YouTube Shorts and Instagram Reels once
@@ -25,11 +29,11 @@ A news website that runs itself. Every 15 minutes it:
    - a live clock and the Bikram Sambat date;
    - the headline and summary, and a scrolling ticker;
    - a natural Nepali narrating voice over a music bed.
-6. **Writes captions for each platform.** The Facebook post carries every
+7. **Writes captions for each platform.** The Facebook post carries every
    story in full. TikTok gets the headlines and "विस्तृत विवरण: फेसबुकमा
    'News Bell' पेज हेर्नुहोस्" (full details: see the News Bell page on
    Facebook).
-7. **Rebuilds the website.** The site is in English and नेपाली with a
+8. **Rebuilds the website.** The site is in English and नेपाली with a
    one-tap switch and a page per section, and it shows the latest videos and a
    JSON feed.
 
@@ -214,12 +218,41 @@ Set `video.voice.allow_robotic: true` to use the robotic espeak-ng voice instead
 | `video.language` | `ne` (the default) or `en`: narration and on-screen text. Without Claude, a Nepali bulletin uses Nepali-language stories. |
 | `site.website` | `false` while there is no website: videos say "read the details in the post" and each post carries every story in full. Set `true` once GitHub Pages is on. |
 | `cards` | News cards: on/off, language, how many sources must confirm a story, spacing and daily limit. |
+| `notices` | Government and party notices: on/off, parties on/off, daily limits (the same for every office and party), and the title words that mark a notice as not news (tenders, job notices, greetings). |
 | `video.voice` | Which voice narrates (Azure or Piper), its speed, and whether a robotic fallback is allowed. |
 | `video.formats` | `vertical` (Reels, Shorts, TikTok) and/or `horizontal` (1920×1080). |
 | `categories` | Sections and their English/Nepali keywords. |
 
 Feeds are listed in `feeds.yaml`. To add one, give it a name, URL, region
 (`nepal` or `world`) and language (`en` or `ne`).
+
+## Government and party notices
+
+Some sources in `feeds.yaml` are notice lists on official websites rather than
+news feeds (`issuer: gov` or `issuer: party`):
+
+- **Government offices**: the Home Ministry, the Foreign Ministry and the Prime
+  Minister's Office (cabinet decisions). A notice from them is an official
+  source. It also counts as one of the two sources that confirm a news story.
+  A newsworthy notice is posted on its own as a **सरकारी सूचना** card naming the
+  office.
+- **Political parties**: the Rastriya Swatantra Party, Nepali Congress and
+  CPN (UML), the parties in parliament with news on their websites. Their news is
+  the party's own statement, so it is posted only as a **पार्टी विज्ञप्ति** card
+  that names the party and says it is the party's view, not News Bell's. It never
+  counts as confirming a story, never goes in a bulletin, and every party gets
+  the same daily limit.
+
+Who issued a notice is always named, even with `posts.show_sources: false`: it is
+their statement. Tenders, purchases, job and transfer notices and greetings are
+skipped (`notices.skip_words`). A notice whose title only says "प्रेस विज्ञप्ति" is
+posted with its own text, or skipped when it has none.
+
+These sites have no RSS feeds, so `kind: page` reads the web page itself with a
+pattern (`item`) for one notice; RSP's site has a JSON API (`kind: json`). A
+site that changes its layout shows `0 stories` in the run log: its pattern then
+needs updating. Facebook pages can't be read this way. Facebook allows apps to
+read only Pages they manage, and its terms forbid scraping.
 
 ## How emergency alerts work
 
@@ -254,7 +287,8 @@ source. Use `mode: review` if every alert should be checked by a person first.
 ## Files
 
 ```
-newshub/collect.py   fetch and parse the feeds (RSS/Atom, USGS, GDACS)
+newshub/collect.py   fetch and parse the feeds (RSS/Atom, USGS, GDACS, web pages, JSON)
+newshub/notices.py   government and party notices: screening and their labelled cards
 newshub/classify.py  sections, Nepal/World, emergency detection, ranking
 newshub/ai.py        Claude: categories, emergency judgement, summaries (optional)
 newshub/video.py     the news-channel videos (Pillow frames + ffmpeg)

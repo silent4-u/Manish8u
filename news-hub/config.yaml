@@ -99,6 +99,26 @@ cards:
   max_per_day: 40
   quiet_hours: ["23:00", "06:00"]   # Nepal time: no cards, except breaking news
 
+# Notices from government offices' and political parties' own websites (feeds.yaml,
+# issuer). Each is posted as a card labelled "सरकारी सूचना" or "पार्टी विज्ञप्ति" that
+# names who issued it: that is their statement, so it is always credited to them, even
+# with show_sources off. Party news is never counted as confirming a story, and every
+# party gets the same limit. Quiet hours and the card language are the cards'.
+notices:
+  enabled: true
+  parties: true           # false: post government notices only
+  per_run: 2
+  max_per_day: 12
+  per_source_per_day: 2   # the same limit for every office and every party
+  # Not news: tenders and purchases, job and staff-transfer notices, greetings (words in the title)
+  skip_words: [बोलपत्र, खरिद सम्बन्धी, खरिदका लागि, सेवा खरिद, टेन्डर, tender, procurement, LOI, आशयको सूचना, दरखास्त, आवेदन, अन्तर्वार्ता,
+               मनोनयन, सरुवा, पदस्थापन, लिलाम, कोटेशन, quotation, EOI, expression of interest, सूचीकृत,
+               शुभकामना, बधाई, खटिनु, अभिमुखीकरण]
+  # Titles that only name the notice's kind: posted with the issuer's name and the notice's
+  # own text, or not at all when it has none
+  generic_titles: [हार्दिक अपिल, अपिल, प्रेस विज्ञप्ति, प्रेश विज्ञप्ती, विज्ञप्ति, विज्ञप्ती, प्रेस नोट, सूचना, जरुरी सूचना, शोक वक्तव्य,
+                   समाचार, press release, press note, notice]
+
 emergency:
   # auto:   post at once when at least `min_sources` different sources report the
   #         same event within `window_hours`, or an official feed (USGS, GDACS) does.
