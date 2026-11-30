@@ -22,10 +22,10 @@ def show_sources(cfg):
 
 
 def outlet_summaries(cfg):
-    """Whether an outlet's own teaser may be used as a story's summary. With sources
-    hidden it is not: an outlet's sentences without credit would be copying, so a
-    story then shows only News Bell's own summary (written by Claude) or none."""
-    return cfg.get("posts", {}).get("outlet_summaries", True) and show_sources(cfg)
+    """Whether an outlet's own short teaser may be a story's detail when Claude hasn't
+    written one. Claude's summary (ANTHROPIC_API_KEY), in News Bell's own words, always
+    comes first; the page owner chose the teaser as the stand-in until that is set up."""
+    return bool(cfg.get("posts", {}).get("outlet_summaries", True))
 
 
 def website(cfg):

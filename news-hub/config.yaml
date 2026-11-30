@@ -186,8 +186,9 @@ ai:
 posts:
   show_sources: false     # false: no outlet names or links in cards, captions or videos (stories are still
                           # checked against two sources; posts don't say so)
-  outlet_summaries: false # false: only News Bell's own summaries (needs ANTHROPIC_API_KEY), never an
-                          # outlet's own sentences; without Claude a post shows the headline only
+  outlet_summaries: true  # the detail under a headline is Claude's summary in News Bell's own words
+                          # (ANTHROPIC_API_KEY); until Claude has written one, true shows the outlet's own
+                          # short teaser (about 220 characters) and false shows the headline only
 
 # Where videos and posts go. A platform posts only when it is enabled here AND
 # its secrets are set (README.md lists them); otherwise it is skipped.

@@ -281,7 +281,11 @@ class Renderer:
         text = clean_text(self.txt(s, "summary"))
         ss = L["sum_size"]
         sy = under_y + 40
-        for line in wrap(d2, text, ss, False, w)[:L["sum_lines"]]:
+        shown = wrap(d2, text, ss, False, w)
+        if len(shown) > L["sum_lines"]:                 # a long summary: as much as fits, then "…"
+            shown = shown[:L["sum_lines"]]
+            shown[-1] = shown[-1].rstrip(".,।") + "…"
+        for line in shown:
             put(d2, (x, sy), line, ss, fill=(215, 225, 240))
             sy += int(ss * 1.4)
         # an alert's sources go in the CONFIRMED BY card when it fits; otherwise a Source line
