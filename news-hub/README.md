@@ -206,8 +206,9 @@ Set `video.voice.allow_robotic: true` to use the robotic espeak-ng voice instead
   for each of today's stories, its Nepali headline, and keywords for its photo.
   It also sorts stories and judges emergencies. It uses the low-cost Haiku model
   and only today's stories that can be posted, never a party's own statement.
-  Without it, keyword rules sort the stories and news posts show the headline
-  only. Settings are under `ai:` in `config.yaml`.
+  Without it, keyword rules sort the stories, and the detail is the news site's
+  own short teaser (`posts.outlet_summaries`; `false` shows the headline only).
+  Settings are under `ai:` in `config.yaml`.
 - **Photos** (Pexels): save `PEXELS_API_KEY` (free, from
   [pexels.com/api](https://www.pexels.com/api/)). A card whose story has no
   photo of its own then gets a stock photo of the subject, credited to its
