@@ -143,6 +143,14 @@ ai:
   batch: 15               # stories per request
   max_per_run: 60
 
+# What posts show. Stories are always checked against at least two outlets
+# (cards.min_sources) before posting, whatever is shown.
+posts:
+  show_sources: false     # false: no outlet names or links in cards, captions or videos; the card says
+                          # "पुष्टि भएको समाचार" (verified news)
+  outlet_summaries: false # false: only News Bell's own summaries (needs ANTHROPIC_API_KEY), never an
+                          # outlet's own sentences; without Claude a post shows the headline only
+
 # Where videos and posts go. A platform posts only when it is enabled here AND
 # its secrets are set (README.md lists them); otherwise it is skipped.
 publish:

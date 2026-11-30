@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from PIL import ImageDraw
 
+from . import outlet_summaries, show_sources
 from .store import parse_time
 from .video import GOLD, RED, WHITE, clean_text, fit, globe_frames, gradient, put, width, wrap
 
@@ -31,11 +32,12 @@ def bell(d, cx, cy, h, fill=WHITE):
     d.ellipse([cx - h * 0.1, top + h * 0.84, cx + h * 0.1, top + h * 1.0], fill=fill)
 
 
-def texts(s, lang):
+def texts(s, lang, cfg):
     ai = s.get("ai") or {}
+    own = s["summary"] if outlet_summaries(cfg) and s.get("lang") == lang else ""
     if lang == "ne":
-        return (ai.get("title_ne") or s["title"]), (ai.get("summary_ne") or (s["summary"] if s.get("lang") == "ne" else ""))
-    return (ai.get("title_en") or s["title"]), (ai.get("summary_en") or s["summary"])
+        return (ai.get("title_ne") or s["title"]), (ai.get("summary_ne") or own)
+    return (ai.get("title_en") or s["title"]), (ai.get("summary_en") or own)
 
 
 def card(s, cfg, out, lang="en", verified_by=None, breaking=False):
@@ -79,7 +81,7 @@ def card(s, cfg, out, lang="en", verified_by=None, breaking=False):
     put(d, (80, y + 28), chip, 32, True, anchor="lm")
     y += 96
 
-    title, summary = (clean_text(t) for t in texts(s, lang))
+    title, summary = (clean_text(t) for t in texts(s, lang, cfg))
     size, lines = fit(d, title, W - 120, (84, 54), 6)
     for line in lines:
         put(d, (62, y + 3), line, size, True, fill=(0, 0, 0, 150))
@@ -91,14 +93,18 @@ def card(s, cfg, out, lang="en", verified_by=None, breaking=False):
         for line in wrap(d, summary, 40, False, W - 120)[:6]:
             put(d, (60, y), line, 40, fill=(215, 225, 240))
             y += 56
-    names = verified_by[:3] if verified_by else [s["source"]]
-    src = ("स्रोत: " if ne else ("Sources: " if len(names) > 1 else "Source: ")) + ", ".join(names)
-    put(d, (60, y + 20), src, 32, True, fill=GOLD)
+    if show_sources(cfg):
+        names = verified_by[:3] if verified_by else [s["source"]]
+        src = ("स्रोत: " if ne else ("Sources: " if len(names) > 1 else "Source: ")) + ", ".join(names)
+        put(d, (60, y + 20), src, 32, True, fill=GOLD)
 
     # the bottom bar: the verified badge and the handle
     d.rectangle([0, H - 130, W, H], fill=(5, 10, 24))
     if verified_by and len(verified_by) > 1:
-        lab = (f"{len(verified_by)} स्रोतबाट पुष्टि" if ne else f"Confirmed by {len(verified_by)} sources")
+        if show_sources(cfg):
+            lab = f"{len(verified_by)} स्रोतबाट पुष्टि" if ne else f"Confirmed by {len(verified_by)} sources"
+        else:
+            lab = "पुष्टि भएको समाचार" if ne else "Verified news"
         lw = width(d, lab, 30, True) + 80
         d.rounded_rectangle([40, H - 96, 40 + lw, H - 36], 30, fill=(22, 130, 70))
         d.line([(64, H - 66), (76, H - 54), (98, H - 80)], fill=WHITE, width=6)

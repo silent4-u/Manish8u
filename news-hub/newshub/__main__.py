@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import nepali_datetime
 
-from . import DATA, load_config, website
+from . import DATA, load_config, outlet_summaries, show_sources, website
 from . import ai, publish, samples, site, store
 from .site import bs_label
 from .classify import find_emergencies, rank, same_event, sort_story, today, verified
@@ -50,7 +50,8 @@ def short_caption(title_line, headlines, cfg, tags):
 def details(s, cfg, limit=180):
     """A story's summary in the video's language: Claude's, or the outlet's own
     teaser when the story is in that language; shortened for captions."""
-    text = summary(s, cfg) or (s["summary"] if s.get("lang") == cfg["video"]["language"] else "")
+    own = s["summary"] if outlet_summaries(cfg) and s.get("lang") == cfg["video"]["language"] else ""
+    text = summary(s, cfg) or own
     text = text.replace(" (Sample story, made up for testing.)", "").strip()
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
 
@@ -71,7 +72,8 @@ def bulletin_post(stories, cfg, now):
         lines.append(f"{i}. {headline(s, cfg).replace('[SAMPLE] ', '')}")
         if details(s, cfg):
             lines.append(details(s, cfg))
-        lines.append(("स्रोत: " if ne else "Source: ") + s["source"] + (f" · {s['link']}" if s.get("link") else ""))
+        if show_sources(cfg):
+            lines.append(("स्रोत: " if ne else "Source: ") + s["source"] + (f" · {s['link']}" if s.get("link") else ""))
         lines.append("")
     if website(cfg):
         lines.append(("थप समाचार: " if ne else "More news: ") + site_cfg["base_url"])
@@ -92,12 +94,14 @@ def alert_post(group, cfg):
     text = [f"🚨 {tag}: {headline(s, cfg)}"]
     if details(s, cfg, 400):
         text += ["", details(s, cfg, 400)]
-    text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
-    text += [st["link"] for st in group["stories"] if st.get("link") and not st.get("official")][:3]
+    if show_sources(cfg):
+        text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
+        text += [st["link"] for st in group["stories"] if st.get("link") and not st.get("official")][:3]
     text += ["", "#BreakingNews #Nepal #NewsBell"]
-    short = "\n".join([f"🚨 {tag}: {headline(s, cfg)}", "", details(s, cfg, 220), "",
-                        ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"]), "", more_on_facebook(cfg),
-                        "#BreakingNews #Nepal #NewsBell #fyp"])
+    short = [f"🚨 {tag}: {headline(s, cfg)}", "", details(s, cfg, 220)]
+    if show_sources(cfg):
+        short += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
+    short = "\n".join(short + ["", more_on_facebook(cfg), "#BreakingNews #Nepal #NewsBell #fyp"])
     return {"title": f"{tag}: {headline(s, cfg)}"[:95], "caption": "\n".join(text), "short_caption": short,
             "link": s["link"],
             "tags": ["BreakingNews", "Nepal", "News"]}
@@ -125,7 +129,8 @@ def card_post(s, cluster, cfg, lang):
     ai = s.get("ai") or {}
     ne = lang == "ne"
     title = (ai.get("title_ne") if ne else ai.get("title_en")) or s["title"]
-    summ = (ai.get("summary_ne") if ne else ai.get("summary_en")) or (s["summary"] if s.get("lang") == lang else "")
+    summ = (ai.get("summary_ne") if ne else ai.get("summary_en")) or (
+        s["summary"] if outlet_summaries(cfg) and s.get("lang") == lang else "")
     links = []
     for st in cluster["stories"]:
         if st.get("link") and st["link"] not in links and len(links) < 3:
@@ -133,7 +138,10 @@ def card_post(s, cluster, cfg, lang):
     text = [title]
     if summ:
         text += ["", summ]
-    text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
+    if show_sources(cfg):
+        text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(cluster["sources"])] + links
+    else:
+        text += ["", "✓ पुष्टि भएको समाचार" if ne else "✓ Verified news"]
     text += ["", "#NewsBell #NepalNews #Nepal" + ("" if s["region"] == "nepal" else " #WorldNews")]
     return {"title": title[:95], "caption": "\n".join(text), "link": links[0] if links else "",
             "tags": ["NewsBell", "NepalNews", "Nepal"]}
