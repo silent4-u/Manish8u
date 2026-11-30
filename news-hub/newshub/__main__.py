@@ -21,6 +21,9 @@ from .classify import find_emergencies, rank, same_event, sort_story, today, ver
 from .collect import collect, merge
 
 HASHTAGS = ["#Nepal", "#NepalNews", "#News", "#WorldNews", "#NewsBell"]
+# Each story's detail in a bulletin caption: most news summaries whole, while seven of
+# them keep the Reel's caption near the length that has posted fine (about 3,000 characters)
+BULLETIN_DETAIL = 350
 
 
 def headline(s, cfg):
@@ -47,9 +50,9 @@ def short_caption(title_line, headlines, cfg, tags):
     return "\n".join(lines)
 
 
-def details(s, cfg, limit=180):
-    """A story's summary in the video's language: Claude's, or the outlet's own
-    teaser when the story is in that language; shortened for captions."""
+def details(s, cfg, limit=600):
+    """A story's detail in the video's language: Claude's summary, or the outlet's own
+    summary when the story is in that language; cut at limit characters."""
     own = s["summary"] if outlet_summaries(cfg) and s.get("lang") == cfg["video"]["language"] else ""
     text = summary(s, cfg) or own
     text = text.replace(" (Sample story, made up for testing.)", "").strip()
@@ -70,8 +73,8 @@ def bulletin_post(stories, cfg, now):
         lines = [f"🔔 {site_cfg['name']} | {part} news, {now:%d %b %Y}", ""]
     for i, s in enumerate(stories, 1):
         lines.append(f"{i}. {headline(s, cfg).replace('[SAMPLE] ', '')}")
-        if details(s, cfg):
-            lines.append(details(s, cfg))
+        if details(s, cfg, BULLETIN_DETAIL):
+            lines.append(details(s, cfg, BULLETIN_DETAIL))
         if show_sources(cfg):
             lines.append(("स्रोत: " if ne else "Source: ") + s["source"] + (f" · {s['link']}" if s.get("link") else ""))
         lines.append("")
@@ -92,8 +95,8 @@ def alert_post(group, cfg):
     ne = cfg["video"]["language"] == "ne"
     tag = "ताजा खबर" if ne else "BREAKING"
     text = [f"🚨 {tag}: {headline(s, cfg)}"]
-    if details(s, cfg, 400):
-        text += ["", details(s, cfg, 400)]
+    if details(s, cfg):
+        text += ["", details(s, cfg)]
     if show_sources(cfg):
         text += ["", ("स्रोत: " if ne else "Sources: ") + ", ".join(group["sources"])]
         text += [st["link"] for st in group["stories"] if st.get("link") and not st.get("official")][:3]
