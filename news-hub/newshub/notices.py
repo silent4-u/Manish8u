@@ -99,7 +99,10 @@ def step(items, cfg, state, now, dry_run, publish_card):
             continue
         img = cards.card(s, cfg, DATA / "cards" / f"notice-{s['id'][:16]}.png", lang)
         print(f"  {LABEL[s['issuer']]} ({s['source']}): {s['title'][:80]}")
-        publish_card(post(s, cfg, lang), img, cfg, state, dry_run=dry_run)
+        res = publish_card(post(s, cfg, lang), img, cfg, state, dry_run=dry_run)
+        if res and all(str(r).startswith("failed") for _, r in res):
+            print("  not posted anywhere: tried again next run")
+            break
         state["carded"].append(s["id"])
         state["notice_log"].append(f"{day}|{s['source']}")
         log.append(s["source"])
