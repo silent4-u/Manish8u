@@ -214,6 +214,12 @@ def telegram_photo(post, image, cfg, state):
 CARD_PLATFORMS = {"facebook": facebook_photo, "telegram": telegram_photo}
 
 
+def failed(results):
+    """Whether a post failed everywhere it was tried (then it is tried again next run).
+    Skipped platforms (no secrets) aren't counted; nothing tried is not a failure."""
+    return bool(results) and all(str(r).startswith("failed") for _, r in results)
+
+
 def publish(post, videos, cfg, state, dry_run=True, log=print):
     """Send one post everywhere it's enabled. videos: {format: path}."""
     vertical = videos.get("vertical") or next(iter(videos.values()), None)

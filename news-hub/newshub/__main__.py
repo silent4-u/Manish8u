@@ -157,7 +157,8 @@ def card_post(s, cluster, cfg, lang):
 
 def breaking_post(g, cfg, state, dry_run, auto):
     """Breaking news as an immediate post with a news card (no video). Returns False
-    when there is no report in the card language yet and cards are language-only."""
+    (try again next run) when there is no report in the card language yet and cards are
+    language-only, or when the post failed everywhere."""
     lang = cfg.get("cards", {}).get("language", cfg["video"]["language"])
     lcfg = dict(cfg, video=dict(cfg["video"], language=lang))
     ones = [s for s in g["stories"] if not s.get("official") and readable(s, lcfg)]
@@ -171,7 +172,9 @@ def breaking_post(g, cfg, state, dry_run, auto):
     post = alert_post(dict(g, lead=lead), lcfg)
     print(f"  BREAKING ({len(g['sources'])} sources{', official' if g['official'] else ''}): {lead['title'][:80]}")
     if auto:
-        publish.publish_card(post, img, cfg, state, dry_run=dry_run)
+        if publish.failed(publish.publish_card(post, img, cfg, state, dry_run=dry_run)):
+            print("  not posted anywhere: tried again next run")
+            return False
     else:
         publish.review(post, {}, cfg, state, dry_run=dry_run)
     state["carded"] += [s["id"] for s in g["stories"]]
@@ -211,7 +214,9 @@ def cards_step(items, cfg, state, now, dry_run):
         from . import cards
         img = cards.card(lead, cfg, DATA / "cards" / f"{lead['id'][:16]}.png", lang, cl["sources"], breaking)
         print(f"  card ({len(cl['sources'])} sources{', breaking' if breaking else ''}): {lead['title'][:80]}")
-        publish.publish_card(card_post(lead, cl, cfg, lang), img, cfg, state, dry_run=dry_run)
+        if publish.failed(publish.publish_card(card_post(lead, cl, cfg, lang), img, cfg, state, dry_run=dry_run)):
+            print("  not posted anywhere: this card is tried again next run")
+            break                                   # the platform is down or refusing: don't try more now
         state["carded"] += [s["id"] for s in cl["stories"]]
         state["card_times"].append(now.isoformat())
         done_today.append(now.isoformat())
@@ -314,9 +319,12 @@ def run(args):
         if stories:
             print(f"Bulletin {slot}: {len(stories)} stories")
             videos = make_video(cfg, "bulletin", stories)
-            publish.publish(bulletin_post(stories, cfg, now), videos, cfg, state, dry_run=not args.publish)
-            state["bulletins"].append(slot)
-            state["bulletined"] += [s["id"] for s in stories]
+            res = publish.publish(bulletin_post(stories, cfg, now), videos, cfg, state, dry_run=not args.publish)
+            if publish.failed(res):                     # retried by the next run inside the bulletin's window
+                print("  bulletin not posted anywhere: tried again next run")
+            else:
+                state["bulletins"].append(slot)
+                state["bulletined"] += [s["id"] for s in stories]
 
     print("Website:")
     site.build(items, cfg, site.copy_videos(DATA / "videos"))
