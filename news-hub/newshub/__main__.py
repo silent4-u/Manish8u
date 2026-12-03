@@ -181,49 +181,144 @@ def breaking_post(g, cfg, state, dry_run, auto):
     return True
 
 
+def quiet_now(now, c):
+    q0, q1 = c.get("quiet_hours", ["23:00", "06:00"])
+    hhmm = now.strftime("%H:%M")
+    return (hhmm >= q0 or hhmm < q1) if q0 > q1 else (q0 <= hhmm < q1)
+
+
+def card_lead(cl, cfg, lang, language_only):
+    """The story that represents a confirmed group, and the language it is shown in, or
+    (None, lang) when no report is in that language and posts are language-only. A news
+    report leads; an office's notice in the group is one of its sources."""
+    readable_ones = [s for s in cl["stories"] if readable(s, dict(cfg, video={"language": lang}))]
+    if not readable_ones:
+        if language_only:
+            return None, lang                           # e.g. Nepali only: wait for a Nepali report
+        lang, readable_ones = "en", cl["stories"]
+    return max(readable_ones, key=lambda s: (not s.get("issuer"), s["region"] == "nepal", len(s["summary"]))), lang
+
+
+def short_detail(text, limit):
+    """A detail of at most limit characters, ending at a full sentence when one fits."""
+    text = text.replace(" (Sample story, made up for testing.)", "").strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind(p) for p in ("।", ". ", "? ", "! "))
+    if end >= limit // 3:
+        return cut[:end + 1].strip()
+    return cut.rsplit(" ", 1)[0].rstrip(",;:-") + "…"
+
+
+def day_part(now, ne=True):
+    h = now.hour
+    if ne:
+        return "बिहान" if h < 11 else "दिउँसो" if h < 16 else "साँझ" if h < 20 else "राति"
+    return "Morning" if h < 11 else "Afternoon" if h < 16 else "Evening" if h < 20 else "Night"
+
+
+def digest_post(leads, cfg, lang, now):
+    """The text of a digest: each story's headline and its detail, short and clear."""
+    ne, g = lang == "ne", cfg["digest"]
+    if ne:
+        date = bs_label(nepali_datetime.date.from_datetime_date(now.date()))
+        head = f"🔔 {cfg['site']['name_ne']} | {day_part(now)}का मुख्य समाचार, {date}"
+    else:
+        head = f"🔔 {cfg['site']['name']} | {day_part(now, False)} news, {now:%d %b %Y}"
+    lines = [head, ""]
+    for i, s in enumerate(leads, 1):
+        ai_ = s.get("ai") or {}
+        title = ((ai_.get("title_ne") if ne else ai_.get("title_en")) or s["title"]).replace("[SAMPLE] ", "")
+        own = s["summary"] if (outlet_summaries(cfg) or s.get("issuer")) and s.get("lang") == lang else ""
+        detail = short_detail((ai_.get("summary_ne" if ne else "summary_en") or own), g.get("detail_chars", 350))
+        lines.append(f"{i}. {title}")
+        if detail:
+            lines.append(detail)
+        lines.append("")
+    lines.append(("थप समाचारका लागि न्युज बेल फलो गर्नुहोस्।" if ne else "Follow News Bell for more news.") + " 🔔")
+    lines.append(" ".join(HASHTAGS))
+    title = (f"{day_part(now)}का मुख्य समाचार" if ne else f"{day_part(now, False)} news") + f" ({len(leads)})"
+    return {"title": title, "caption": "\n".join(lines), "link": "", "tags": [t.lstrip("#") for t in HASHTAGS]}
+
+
+def digest_step(clusters, cfg, state, now, dry_run, quiet):
+    """Several newly confirmed stories in one photo, at most every digest.every_minutes:
+    from min_stories to max_stories stories, Nepal first, the newest first."""
+    g, c = cfg["digest"], cfg["cards"]
+    if quiet:
+        print("  digest: quiet hours")
+        return
+    times = state["digest_times"]
+    if sum(1 for t in times if t.startswith(now.strftime("%Y-%m-%d"))) >= g["max_per_day"]:
+        print("  digest: today's limit reached")
+        return
+    if times:
+        nxt = datetime.fromisoformat(times[-1]) + timedelta(minutes=g["every_minutes"])
+        if now < nxt:
+            print(f"  digest: {len(clusters)} new stories waiting; the next digest from {nxt:%H:%M}")
+            return
+    lang = c["language"]
+    picks = [(lead, cl) for cl in clusters for lead in [card_lead(cl, cfg, lang, True)[0]] if lead]
+    if len(picks) < g["min_stories"]:
+        print(f"  digest: {len(picks)} new stories so far, waiting for {g['min_stories']}")
+        return
+    picks = picks[:g["max_stories"]]
+    leads = [p[0] for p in picks]
+    from . import cards
+    img = cards.digest(leads, cfg, DATA / "cards" / f"digest-{now:%Y%m%d-%H%M}.png", lang, now)
+    print(f"  digest of {len(leads)} stories: " + " | ".join(s["title"][:40] for s in leads[:3]))
+    if publish.failed(publish.publish_card(digest_post(leads, cfg, lang, now), img, cfg, state, dry_run=dry_run)):
+        print("  digest not posted anywhere: tried again next run")
+        return
+    for _, cl in picks:
+        state["carded"] += [s["id"] for s in cl["stories"]]
+    state["digest_times"].append(now.isoformat())
+
+
 def cards_step(items, cfg, state, now, dry_run):
-    """Post newly confirmed stories as news cards, spaced through the day."""
+    """Post newly confirmed stories. Breaking news goes out at once as its own card. With
+    digests on, the rest are gathered into a digest (several stories in one photo);
+    with digests off, each is its own card, spaced through the day."""
     c = cfg.get("cards", {})
     if not c.get("enabled"):
         return
+    digest_on = cfg.get("digest", {}).get("enabled")
     today = now.strftime("%Y-%m-%d")
     done_today = [t for t in state["card_times"] if t.startswith(today)]
-    q0, q1 = c.get("quiet_hours", ["23:00", "06:00"])
-    hhmm = now.strftime("%H:%M")
-    quiet = (hhmm >= q0 or hhmm < q1) if q0 > q1 else (q0 <= hhmm < q1)
+    quiet = quiet_now(now, c)
     last = datetime.fromisoformat(state["card_times"][-1]) if state["card_times"] else None
     gap_ok = last is None or now - last >= timedelta(minutes=c["min_gap_minutes"])
-    posted = 0
+    posted, pending = 0, []
     clusters = verified(items, c["max_age_hours"], c["min_sources"], ZoneInfo(cfg["site"]["timezone"]))
     clusters.sort(key=lambda cl: any(s["region"] == "nepal" for s in cl["stories"]), reverse=True)  # Nepal first
     for cl in clusters:
         if any(s["id"] in state["carded"] for s in cl["stories"]):
             continue
         breaking = any(s.get("signal") for s in cl["stories"])
+        if digest_on and not breaking:
+            pending.append(cl)                          # for the next digest
+            continue
         if not breaking and (quiet or not gap_ok or len(done_today) >= c["max_per_day"]):
             break                                   # wait for a later run
-        lang = c["language"]
-        readable_ones = [s for s in cl["stories"] if readable(s, dict(cfg, video={"language": lang}))]
-        if not readable_ones:
-            if c.get("language_only"):
-                continue                                # e.g. Nepali only: wait for a Nepali report
-            lang = "en"
-            readable_ones = cl["stories"]
-        # a news report leads the card; an office's notice in the group is one of its sources
-        lead = max(readable_ones, key=lambda s: (not s.get("issuer"), s["region"] == "nepal", len(s["summary"])))
+        lead, lang = card_lead(cl, cfg, c["language"], c.get("language_only"))
+        if lead is None:
+            continue
         from . import cards
         img = cards.card(lead, cfg, DATA / "cards" / f"{lead['id'][:16]}.png", lang, cl["sources"], breaking)
         print(f"  card ({len(cl['sources'])} sources{', breaking' if breaking else ''}): {lead['title'][:80]}")
         if publish.failed(publish.publish_card(card_post(lead, cl, cfg, lang), img, cfg, state, dry_run=dry_run)):
             print("  not posted anywhere: this card is tried again next run")
-            break                                   # the platform is down or refusing: don't try more now
+            return                                  # the platform is down or refusing: no more posts this run
         state["carded"] += [s["id"] for s in cl["stories"]]
         state["card_times"].append(now.isoformat())
         done_today.append(now.isoformat())
         posted += 1
         if posted >= c["per_run"]:
             break
-    if not posted:
+    if digest_on:
+        digest_step(pending, cfg, state, now, dry_run, quiet)
+    elif not posted:
         print("  no new card this run")
 
 
