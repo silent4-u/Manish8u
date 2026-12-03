@@ -9,11 +9,13 @@ A news website that runs itself. Every 15 minutes it:
    disaster & weather, sports, technology, health and entertainment. It uses
    English and Nepali keywords, or Claude when an API key is set. Claude also
    writes a short summary in English and Nepali for each story.
-3. **Posts new news at once** to Facebook (and Telegram). Each post is a
-   Nepali news card (a photo) with the story in full. A story is posted as
-   soon as at least two different outlets carry it. Up to 3 posts go out per
-   run and 40 a day, from today's news only, with none overnight except
-   breaking news. The settings are under `cards:` in `config.yaml`.
+3. **Posts the news in digests** to Facebook (and Telegram). About every two
+   hours, the stories that at least two different outlets now carry, 3 to 10
+   of them, go out as one Nepali photo: a numbered list of headlines, each
+   with a short detail in small letters. The post's text has each story's
+   headline and detail, short and clear. At most 8 digests a day, from today's
+   news only, none overnight. Settings: `digest:` and `cards:` in
+   `config.yaml` (`digest.enabled: false` posts each story as its own card).
 4. **Posts breaking news immediately**, as the same kind of post marked
    ताजा खबर. Breaking news is an emergency that two sources, or an official
    feed (a strong quake near Nepal, a GDACS red or orange alert), confirm.
@@ -227,6 +229,7 @@ Set `video.voice.allow_robotic: true` to use the robotic espeak-ng voice instead
 | `video.language` | `ne` (the default) or `en`: narration and on-screen text. Without Claude, a Nepali bulletin uses Nepali-language stories. |
 | `site.website` | `false` while there is no website: videos say "read the details in the post" and each post carries every story in full. Set `true` once GitHub Pages is on. |
 | `cards` | News cards: on/off, language, how many sources must confirm a story, spacing and daily limit. |
+| `digest` | Digests (several stories in one photo): on/off, how often, 3 to 10 stories, daily limit, detail length. |
 | `notices` | Government and party notices: on/off, parties on/off, daily limits (the same for every office and party), and the title words that mark a notice as not news (tenders, job notices, greetings). |
 | `video.voice` | Which voice narrates (Azure or Piper), its speed, and whether a robotic fallback is allowed. |
 | `video.formats` | `vertical` (Reels, Shorts, TikTok) and/or `horizontal` (1920×1080). |

@@ -94,10 +94,22 @@ cards:
   language_only: true     # true: only stories with text in that language (Nepali only, for now)
   min_sources: 2          # only stories at least this many different outlets carry
   max_age_hours: 6        # only stories this fresh (and always from today)
-  per_run: 3              # at most this many posts per run (a run every 15 minutes)
-  min_gap_minutes: 0      # 0: post as soon as found
-  max_per_day: 40
-  quiet_hours: ["23:00", "06:00"]   # Nepal time: no cards, except breaking news
+  per_run: 3              # at most this many single cards per run (a run every 15 minutes)
+  min_gap_minutes: 20     # between single cards (breaking news doesn't wait)
+  max_per_day: 10         # single cards a day, when digests are off (breaking news isn't limited)
+  quiet_hours: ["23:00", "06:00"]   # Nepal time: no cards or digests, except breaking news
+
+# A digest: several newly confirmed stories in one photo (a numbered list of headlines,
+# each with a short detail in small letters), with every story's detail in the post's
+# text. On: news is posted this way, and only breaking news gets a card of its own.
+# Fewer, fuller posts are kinder to a new Page: a burst of posts can look like spam.
+digest:
+  enabled: true
+  every_minutes: 120      # at most one digest this often
+  min_stories: 3          # wait until at least this many new stories
+  max_stories: 10
+  max_per_day: 8
+  detail_chars: 350       # each story's detail in the post's text, ending at a full sentence
 
 # Notices from government offices' and political parties' own websites (feeds.yaml,
 # issuer). Each is posted as a card labelled "सरकारी सूचना" or "पार्टी विज्ञप्ति" that
@@ -107,9 +119,9 @@ cards:
 notices:
   enabled: true
   parties: true           # false: post government notices only
-  per_run: 2
-  max_per_day: 12
-  per_source_per_day: 2   # the same limit for every office and every party
+  per_run: 1
+  max_per_day: 4
+  per_source_per_day: 1   # the same limit for every office and every party
   # Not news: tenders and purchases, job and staff-transfer notices, greetings (words in the title)
   skip_words: [बोलपत्र, खरिद सम्बन्धी, खरिदका लागि, सेवा खरिद, टेन्डर, tender, procurement, LOI, आशयको सूचना, दरखास्त, आवेदन, अन्तर्वार्ता,
                मनोनयन, सरुवा, पदस्थापन, लिलाम, कोटेशन, quotation, EOI, expression of interest, सूचीकृत,

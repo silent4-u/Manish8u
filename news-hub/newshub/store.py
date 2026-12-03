@@ -43,6 +43,7 @@ def load_state():
     state.setdefault("bulletined", [])     # story ids already in a bulletin video
     state.setdefault("card_times", [])     # when cards were posted (ISO, Nepal time)
     state.setdefault("notice_log", [])     # "YYYY-MM-DD|office or party" for each notice posted
+    state.setdefault("digest_times", [])   # when digests were posted (ISO, Nepal time)
     return state
 
 
@@ -54,6 +55,7 @@ def save_state(state):
     state["bulletined"] = state["bulletined"][-500:]
     state["card_times"] = state["card_times"][-200:]
     state["notice_log"] = state["notice_log"][-300:]
+    state["digest_times"] = state["digest_times"][-100:]
     _write("state.json", state)
 
 

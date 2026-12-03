@@ -22,6 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import nepali_datetime
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
@@ -51,6 +52,93 @@ def bell(d, cx, cy, h, fill=WHITE):
 
 NOTICE = {"gov": ("सरकारी सूचना", (28, 92, 170), "आधिकारिक सूचना"),
           "party": ("पार्टी विज्ञप्ति", (112, 62, 150), "पार्टीको आफ्नै विज्ञप्ति")}
+
+
+def channel_bar(d, site, top, date):
+    """The News Bell bar across the top: the bell and name, and a time and date."""
+    d.rectangle([0, 0, W, 130], fill=(5, 10, 24))
+    bw = width(d, site["name_ne"], 46, True) + 110
+    d.rounded_rectangle([36, 28, 36 + bw, 102], 12, fill=RED)
+    bell(d, 36 + 44, 65, 44)
+    put(d, (36 + 80, 65), site["name_ne"], 46, True, anchor="lm")
+    put(d, (36 + bw + 22, 65), site["name"].upper(), 40, True, anchor="lm")
+    put(d, (W - 40, 50), top, 34, True, anchor="rm")
+    put(d, (W - 40, 92), date, 26, fill=(190, 200, 220), anchor="rm")
+    d.rectangle([0, 130, W, 138], fill=RED)
+
+
+def background():
+    img = gradient(W, H).convert("RGBA")
+    frames, glow = globe_frames(400, 1)                # the videos' globe, faint, low on the right
+    off = (int(W * 0.78 - glow.width / 2), int(H * 0.74 - glow.height / 2))
+    img.alpha_composite(glow, off)
+    img.alpha_composite(frames[0], off)
+    return img.convert("RGB")
+
+
+def digest(stories, cfg, out, lang, now):
+    """Several stories in one photo: a numbered list of headlines, each with a short
+    detail in small letters. The post's text carries each story's full detail."""
+    site, ne = cfg["site"], lang == "ne"
+    img = background()
+    d = ImageDraw.Draw(img, "RGBA")
+    channel_bar(d, site, now.strftime("%I:%M %p").lstrip("0"), now.strftime("%d %b %Y"))
+    digits = str.maketrans("0123456789", "०१२३४५६७८९") if ne else None
+    h = now.hour
+    if ne:
+        from .site import bs_label
+        part = "बिहान" if h < 11 else "दिउँसो" if h < 16 else "साँझ" if h < 20 else "राति"
+        put(d, (60, 168), f"{part}का मुख्य समाचार", 58, True)
+        put(d, (60, 250), bs_label(nepali_datetime.date.from_datetime_date(now.date())), 32, True, fill=GOLD)
+    else:
+        put(d, (60, 168), "TOP STORIES", 58, True)
+        put(d, (60, 250), now.strftime("%A, %d %B %Y"), 32, True, fill=GOLD)
+    d.rectangle([60, 306, 380, 314], fill=RED)
+
+    top, bottom = 338, H - 150
+    n = len(stories)
+    item_h = (bottom - top) / max(n, 1)
+    # the fewer the stories, the bigger the type and the longer the detail
+    hs, h_lines, ds, d_lines, r = next(t[1:] for t in (
+        (240, 50, 2, 32, 3, 28), (200, 44, 2, 30, 2, 26), (170, 44, 2, 30, 1, 26), (138, 38, 2, 28, 1, 24),
+        (110, 36, 1, 28, 1, 24), (84, 33, 1, 26, 1, 22), (0, 33, 1, 26, 0, 22)) if item_h >= t[0])
+
+    def cut(text, size, bold, w, most):
+        lines = wrap(d, text, size, bold, w)
+        if len(lines) > most:
+            lines = lines[:most]
+            lines[-1] = lines[-1].rstrip(".,।") + "…"
+        return lines
+
+    for i, s in enumerate(stories):
+        y0 = int(top + i * item_h)
+        num = str(i + 1).translate(digits) if digits else str(i + 1)
+        d.ellipse([60, y0 + 2, 60 + 2 * r, y0 + 2 + 2 * r], fill=RED)
+        put(d, (60 + r, y0 + 2 + r), num, int(r * 1.1), True, anchor="mm")
+        x = 60 + 2 * r + 22
+        w = W - 60 - x
+        title, detail = (clean_text(t) for t in texts(s, lang, cfg))
+        y = y0
+        for line in cut(title, hs, True, w, h_lines):
+            put(d, (x, y), line, hs, True)
+            y += int(hs * 1.25)
+        if detail and d_lines:
+            for line in cut(detail, ds, False, w, d_lines):
+                put(d, (x, y + 2), line, ds, fill=(200, 212, 232))
+                y += int(ds * 1.35)
+        if i < n - 1:
+            d.line([(x, int(top + (i + 1) * item_h) - 10), (W - 60, int(top + (i + 1) * item_h) - 10)],
+                   fill=(255, 255, 255, 45), width=2)
+
+    d.rectangle([0, H - 130, W, H], fill=(5, 10, 24))
+    lab = "विस्तृत विवरण पोस्टमा पढ्नुहोस्" if ne else "Full details in the post"
+    lw = width(d, lab, 30, True) + 56
+    d.rounded_rectangle([40, H - 96, 40 + lw, H - 36], 30, fill=RED)
+    put(d, (68, H - 66), lab, 30, True, anchor="lm")
+    put(d, (W - 40, H - 66), cfg["video"]["handles"], 34, True, fill=(200, 210, 230), anchor="rm")
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    img.save(out, optimize=True)
+    return Path(out)
 
 
 def photo(url, w, h):
@@ -125,27 +213,13 @@ def texts(s, lang, cfg):
 def card(s, cfg, out, lang="en", verified_by=None, breaking=False):
     """Draw one story's card to out (PNG). verified_by: names of the sources that carry it."""
     site, tz = cfg["site"], ZoneInfo(cfg["site"]["timezone"])
-    img = gradient(W, H).convert("RGBA")
-    frames, glow = globe_frames(400, 1)                # the videos' globe, faint, low on the right
-    off = (int(W * 0.78 - glow.width / 2), int(H * 0.74 - glow.height / 2))
-    img.alpha_composite(glow, off)
-    img.alpha_composite(frames[0], off)
-    img = img.convert("RGB")
+    img = background()
     d = ImageDraw.Draw(img, "RGBA")
     ne = lang == "ne"
 
-    # the channel bar
-    d.rectangle([0, 0, W, 130], fill=(5, 10, 24))
-    bw = width(d, site["name_ne"], 46, True) + 110
-    d.rounded_rectangle([36, 28, 36 + bw, 102], 12, fill=RED)
-    bell(d, 36 + 44, 65, 44)
-    put(d, (36 + 80, 65), site["name_ne"], 46, True, anchor="lm")
-    put(d, (36 + bw + 22, 65), site["name"].upper(), 40, True, anchor="lm")
     when = parse_time(s["published"]).astimezone(tz)
-    top = when.strftime("%I:%M %p").lstrip("0") if s.get("time_known", True) else when.strftime("%A")
-    put(d, (W - 40, 50), top, 34, True, anchor="rm")
-    put(d, (W - 40, 92), when.strftime("%d %b %Y"), 26, fill=(190, 200, 220), anchor="rm")
-    d.rectangle([0, 130, W, 138], fill=RED)
+    channel_bar(d, site, when.strftime("%I:%M %p").lstrip("0") if s.get("time_known", True) else when.strftime("%A"),
+                when.strftime("%d %b %Y"))
 
     notice = NOTICE.get(s.get("issuer"))
     pic = photo(s.get("image"), W, PHOTO_H)              # its own photo (an office's or party's notice)
