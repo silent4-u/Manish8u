@@ -7,6 +7,7 @@ site:
   tagline: "Nepal and world news, gathered every 15 minutes"
   base_url: "https://silent4-u.github.io/Manish8u/"  # the GitHub Pages address of the repo it runs in
   facebook: "News Bell"   # the Facebook Page's name: videos and TikTok captions send people there for details
+  instagram: "@news_.bell" # the Instagram account, named in the posts' follow line
   website: false          # true once Pages is on: videos and posts then point to the website;
                           # false: they say "read the details in the post", which carries every story in full
   timezone: "Asia/Kathmandu"
@@ -215,6 +216,8 @@ publish:
                        # direct: posted at once (private until TikTok's app audit is passed)
                        # draft:  sent to the TikTok app's inbox; you tap post (no audit needed)
   facebook: {enabled: true, graph_version: v21.0}      # a Facebook Page: the video as a Reel, plus a link post
-  instagram: {enabled: true, graph_version: v21.0}     # an Instagram professional account: the video as a Reel
+  instagram: {enabled: true, graph_version: v21.0}     # the Instagram professional account linked to the Page:
+                                                        # bulletins as Reels; digests, breaking news and notices
+                                                        # as photo posts (found from the Page; IG_USER_ID optional)
   telegram: {enabled: false}                           # optional channel; its admin chat is used for review mode
   x: {enabled: false}                                  # optional: text and link; X's API may need a paid plan
