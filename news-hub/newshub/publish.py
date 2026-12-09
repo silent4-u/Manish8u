@@ -121,33 +121,104 @@ def facebook(post, video, cfg, state):
     return f"Facebook reel {start['video_id']}"
 
 
-# ---- Instagram: a Reel ------------------------------------------------------------------
+# ---- Instagram: Reels and photo posts --------------------------------------------------
+
+IG_MAX = 2200                 # characters in an Instagram caption
+
+
+def ig_account(cfg, state):
+    """(Instagram account id, token), or (None, None). The account is the Instagram
+    professional account linked to the Facebook Page, found once and remembered;
+    IG_USER_ID and IG_TOKEN, when set, are used instead."""
+    tok = os.environ.get("IG_TOKEN", "").strip() or os.environ.get("FB_PAGE_TOKEN", "").strip()
+    ig = os.environ.get("IG_USER_ID", "").strip() or state.get("ig_user_id")
+    page = os.environ.get("FB_PAGE_ID", "").strip()
+    if not ig and tok and page:
+        ver = cfg["publish"]["instagram"]["graph_version"]
+        r = requests.get(f"https://graph.facebook.com/{ver}/{page}", timeout=T,
+                         params={"fields": "instagram_business_account", "access_token": tok})
+        ig = (r.json().get("instagram_business_account") or {}).get("id") if r.ok else None
+        if ig:
+            state["ig_user_id"] = ig
+    return (ig, tok) if ig and tok else (None, None)
+
+
+def ig_caption(text, cfg):
+    """The caption within Instagram's limit: whole stories only, then where the rest is."""
+    if len(text) <= IG_MAX:
+        return text
+    page = cfg["site"].get("facebook", cfg["site"]["name"])
+    note = f"\n\n… पूरा विवरण फेसबुक पेज '{page}' मा 🔔\n#NewsBell #NepalNews #Nepal"
+    cut = text[:IG_MAX - len(note)]
+    if "\n\n" in cut:
+        cut = cut[:cut.rfind("\n\n")]
+    return cut.rstrip() + note
+
+
+def ig_wait_and_publish(g, ig, cid, tok, what):
+    for _ in range(60):                                   # Instagram processes the media first
+        status = requests.get(f"{g}/{cid}", timeout=T, params={"fields": "status_code", "access_token": tok}).json()
+        if status.get("status_code") == "FINISHED":
+            break
+        if status.get("status_code") == "ERROR":
+            raise RuntimeError(f"Instagram processing failed: {status}")
+        time.sleep(5)
+    r = raise_for(requests.post(f"{g}/{ig}/media_publish", timeout=T, data={
+        "creation_id": cid, "access_token": tok}), f"Instagram {what} publish")
+    return r.json().get("id")
+
 
 def instagram(post, video, cfg, state):
-    ig = env("IG_USER_ID")
-    tok = os.environ.get("IG_TOKEN", "").strip() or os.environ.get("FB_PAGE_TOKEN", "").strip()
-    if not ig or not tok or not video:
+    ig, tok = ig_account(cfg, state)
+    if not ig or not video:
         return None
     ver = cfg["publish"]["instagram"]["graph_version"]
     g = f"https://graph.facebook.com/{ver}"
-    c = raise_for(requests.post(f"{g}/{ig[0]}/media", timeout=T, data={
-        "media_type": "REELS", "upload_type": "resumable", "caption": post["caption"][:2100],
+    c = raise_for(requests.post(f"{g}/{ig}/media", timeout=T, data={
+        "media_type": "REELS", "upload_type": "resumable", "caption": ig_caption(post["caption"], cfg),
         "access_token": tok}), "Instagram container").json()
     size = Path(video).stat().st_size
     with open(video, "rb") as fh:
         raise_for(requests.post(c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{ver}/{c['id']}", data=fh,
                                 timeout=600, headers={"Authorization": f"OAuth {tok}", "offset": "0",
                                                       "file_size": str(size)}), "Instagram upload")
-    for _ in range(60):                                   # Instagram processes the video first
-        status = requests.get(f"{g}/{c['id']}", timeout=T, params={"fields": "status_code", "access_token": tok}).json()
-        if status.get("status_code") == "FINISHED":
-            break
-        if status.get("status_code") == "ERROR":
-            raise RuntimeError(f"Instagram processing failed: {status}")
-        time.sleep(5)
-    r = raise_for(requests.post(f"{g}/{ig[0]}/media_publish", timeout=T, data={
-        "creation_id": c["id"], "access_token": tok}), "Instagram publish")
-    return f"Instagram reel {r.json().get('id')}"
+    return f"Instagram reel {ig_wait_and_publish(g, ig, c['id'], tok, 'reel')}"
+
+
+def hosted_image(post, image, cfg):
+    """A public address of a card's image, as Instagram fetches photos by address: the
+    photo just posted on the Facebook Page, else the image uploaded there unpublished."""
+    creds = env("FB_PAGE_ID", "FB_PAGE_TOKEN")
+    if not creds:
+        return None
+    page, tok = creds
+    g = f"https://graph.facebook.com/{cfg['publish']['facebook']['graph_version']}"
+    pid = post.get("_fb_photo_id")
+    if not pid:
+        with open(image, "rb") as fh:
+            pid = raise_for(requests.post(f"{g}/{page}/photos", timeout=120,
+                                          data={"published": "false", "access_token": tok},
+                                          files={"source": ("card.png", fh, "image/png")}),
+                            "Facebook image for Instagram").json()["id"]
+    images = raise_for(requests.get(f"{g}/{pid}", timeout=T, params={"fields": "images", "access_token": tok}),
+                       "Facebook image address").json().get("images") or []
+    best = max(images, key=lambda i: i.get("width", 0), default=None)
+    return best["source"] if best else None
+
+
+def instagram_photo(post, image, cfg, state):
+    """A card as an Instagram photo post (1080x1350, the 4:5 Instagram allows)."""
+    ig, tok = ig_account(cfg, state)
+    if not ig or not image:
+        return None
+    url = hosted_image(post, image, cfg)
+    if not url:
+        raise RuntimeError("no public address for the image (Facebook Page secrets needed)")
+    g = f"https://graph.facebook.com/{cfg['publish']['instagram']['graph_version']}"
+    c = raise_for(requests.post(f"{g}/{ig}/media", timeout=T, data={
+        "image_url": url, "caption": ig_caption(post["caption"], cfg), "access_token": tok}),
+        "Instagram photo container").json()
+    return f"Instagram photo {ig_wait_and_publish(g, ig, c['id'], tok, 'photo')}"
 
 
 # ---- optional: Telegram and X ---------------------------------------------------------------
@@ -195,6 +266,7 @@ def facebook_photo(post, image, cfg, state):
         r = raise_for(requests.post(f"https://graph.facebook.com/{ver}/{page}/photos", timeout=120,
                                     data={"message": post["caption"], "access_token": tok},
                                     files={"source": ("card.png", fh, "image/png")}), "Facebook photo")
+    post["_fb_photo_id"] = r.json().get("id")       # its address is reused for Instagram
     return f"Facebook photo {r.json().get('post_id') or r.json().get('id')}"
 
 
@@ -211,7 +283,7 @@ def telegram_photo(post, image, cfg, state):
 
 # Instagram and TikTok take photos only from a public web address, which a card
 # doesn't have at posting time, so cards go to Facebook (and Telegram).
-CARD_PLATFORMS = {"facebook": facebook_photo, "telegram": telegram_photo}
+CARD_PLATFORMS = {"facebook": facebook_photo, "instagram": instagram_photo, "telegram": telegram_photo}
 
 
 def failed(results):

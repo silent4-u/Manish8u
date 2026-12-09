@@ -42,6 +42,12 @@ def more_on_facebook(cfg):
     return f"विस्तृत विवरण: फेसबुकमा '{page}' पेज हेर्नुहोस् 🔔" if ne else f"Full details: see the '{page}' page on Facebook 🔔"
 
 
+def follow_line(cfg, ne=True):
+    ig = cfg["site"].get("instagram")
+    line = "थप समाचारका लागि न्युज बेल फलो गर्नुहोस्।" if ne else "Follow News Bell for more news."
+    return line + (f" Instagram: {ig}" if ig else "") + " 🔔"
+
+
 def short_caption(title_line, headlines, cfg, tags):
     """For TikTok (and others whose captions are short and links unclickable): the
     headlines, and where to read the details."""
@@ -80,7 +86,7 @@ def bulletin_post(stories, cfg, now):
         lines.append("")
     if website(cfg):
         lines.append(("थप समाचार: " if ne else "More news: ") + site_cfg["base_url"])
-    lines.append(("थप समाचारका लागि न्युज बेल फलो गर्नुहोस्।" if ne else "Follow News Bell for more news.") + " 🔔")
+    lines.append(follow_line(cfg, ne))
     lines.append(" ".join(HASHTAGS))
     title = (f"{part}का मुख्य समाचार: " if ne else f"{part} news: ") + headline(stories[0], cfg).replace("[SAMPLE] ", "")
     heads = [headline(s, cfg).replace("[SAMPLE] ", "") for s in stories]
@@ -236,7 +242,7 @@ def digest_post(leads, cfg, lang, now):
         if detail:
             lines.append(detail)
         lines.append("")
-    lines.append(("थप समाचारका लागि न्युज बेल फलो गर्नुहोस्।" if ne else "Follow News Bell for more news.") + " 🔔")
+    lines.append(follow_line(cfg, ne))
     lines.append(" ".join(HASHTAGS))
     title = (f"{day_part(now)}का मुख्य समाचार" if ne else f"{day_part(now, False)} news") + f" ({len(leads)})"
     return {"title": title, "caption": "\n".join(lines), "link": "", "tags": [t.lstrip("#") for t in HASHTAGS]}

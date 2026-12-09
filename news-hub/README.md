@@ -163,8 +163,23 @@ You need a Facebook **Page**. For Instagram, you also need an Instagram
    - for Instagram: `instagram_basic` and `instagram_content_publish`
 3. Run `python -m newshub auth facebook` and paste in the app ID, the app
    secret and that token.
-4. Save these secrets: `FB_PAGE_ID`, `FB_PAGE_TOKEN` and, if Instagram is
-   linked, `IG_USER_ID`.
+4. Save these secrets: `FB_PAGE_ID` and `FB_PAGE_TOKEN` (the Page's own token
+   from `me/accounts`, not the user token).
+
+**Instagram** posts the same as the Page: bulletins as Reels, and digests,
+breaking news and notices as photo posts. Instagram takes photos only by web
+address, so each photo is posted on the Page first and Instagram gets that
+photo's address. To turn it on:
+- make the Instagram account a professional account (Instagram app: Settings,
+  Account type and tools, Switch to professional account);
+- link it to the Page (the Page's Settings, Linked accounts, Instagram);
+- make the Page token with `instagram_basic` and `instagram_content_publish`
+  as well.
+
+The linked account is found from the Page by itself (`IG_USER_ID` only overrides
+it). Captions are cut to Instagram's 2,200 characters at a whole story, ending
+with where to read the rest. Instagram limits how many posts an account can
+publish through the API each day.
 
 The Page token doesn't expire. While the app is in development mode it can post
 to Pages you manage; Meta's app review is needed only to post for other people.
