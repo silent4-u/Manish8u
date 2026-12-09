@@ -1,4 +1,5 @@
 """python -m newshub run [--samples] [--publish] [--bulletin] [--no-video] [--no-ai] [--no-cards]
+   python -m newshub post-video --file F --headline H [--details D] [--credit C] [--publish]
    python -m newshub auth youtube|tiktok|facebook      (one-time logins, on your own computer)
 
 One run: collect -> sort (and summarise, with Claude) -> emergency alerts ->
@@ -457,11 +458,21 @@ def main():
     r.add_argument("--no-cards", action="store_true", help="don't post news cards this run")
     a = sub.add_parser("auth", help="log in to a platform once and print the tokens to save as secrets")
     a.add_argument("platform", choices=["youtube", "tiktok", "facebook"])
+    v = sub.add_parser("post-video", help="frame a video with our headline and post it (the 'Post a video' workflow)")
+    v.add_argument("--file", required=True, help="the video file")
+    v.add_argument("--headline", required=True, help="our headline (shown on the video and in the caption)")
+    v.add_argument("--details", default="", help="a short detail, under the video and in the caption")
+    v.add_argument("--credit", default="", help="who made the video, e.g. 'भिडियो: प्रधानमन्त्री कार्यालय'")
+    v.add_argument("--publish", action="store_true", help="really post (otherwise the video is only made)")
     t = sub.add_parser("tiktok-login", help="store the TikTok login (the 'TikTok login' workflow runs this)")
     t.add_argument("--code", default="", help="the code from the address bar after logging in")
     args = p.parse_args()
     if args.cmd == "run":
         run(args)
+    elif args.cmd == "post-video":
+        from . import manual
+        manual.post_video(load_config(), args.file, args.headline.strip(), args.details.strip(), args.credit.strip(),
+                          dry_run=not args.publish)
     elif args.cmd == "tiktok-login":
         from . import tiktok_token
         cfg = load_config()

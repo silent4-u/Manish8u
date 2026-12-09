@@ -288,6 +288,25 @@ site that changes its layout shows `0 stories` in the run log: its pattern then
 needs updating. Facebook pages can't be read this way. Facebook allows apps to
 read only Pages they manage, and its terms forbid scraping.
 
+## Post a video by hand
+
+The **Post a video** workflow posts a video you hand in, framed in News Bell's
+style: a vertical 1080×1920 picture with the News Bell bar and our headline
+above the video, the credit and a short detail below it, and the Facebook and
+Instagram names at the foot. It goes to the Facebook Page as a video and to
+Instagram as a Reel, with the headline, detail and credit in the caption.
+
+1. **Releases → Draft a new release.** Give it a tag such as `video-1`, attach
+   the video file (up to 2 GB), and press **Save draft**. A draft is private.
+2. **Actions → Post a video → Run workflow.** Give the tag, our headline, a short
+   detail and the credit (for example "भिडियो: प्रधानमन्त्री कार्यालय"). Untick
+   **Really post** to only make the framed video: it is kept as a download on
+   the run's page for 7 days.
+
+Only post a video News Bell may use: its own, or one its maker shares for others
+to use, credited. Another news outlet's video brings copyright claims, and
+Facebook restricts Pages that collect them.
+
 ## How emergency alerts work
 
 A story becomes a candidate in either of these cases:
@@ -323,6 +342,7 @@ source. Use `mode: review` if every alert should be checked by a person first.
 ```
 newshub/collect.py   fetch and parse the feeds (RSS/Atom, USGS, GDACS, web pages, JSON)
 newshub/notices.py   government and party notices: screening and their labelled cards
+newshub/manual.py    a video handed in: framed with our headline and posted (Post a video)
 newshub/classify.py  sections, Nepal/World, emergency detection, ranking
 newshub/ai.py        Claude: categories, emergency judgement, summaries (optional)
 newshub/video.py     the news-channel videos (Pillow frames + ffmpeg)
