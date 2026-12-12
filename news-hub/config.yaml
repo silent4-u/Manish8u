@@ -1,0 +1,223 @@
+# News Hub settings. Secrets (API keys, tokens) never go here: they are
+# read from environment variables (GitHub Actions secrets), listed in README.md.
+
+site:
+  name: "News Bell"
+  name_ne: "न्युज बेल"
+  tagline: "Nepal and world news, gathered every 15 minutes"
+  base_url: "https://silent4-u.github.io/Manish8u/"  # the GitHub Pages address of the repo it runs in
+  facebook: "News Bell"   # the Facebook Page's name: videos and TikTok captions send people there for details
+  instagram: "@news_.bell" # the Instagram account, named in the posts' follow line
+  website: false          # true once Pages is on: videos and posts then point to the website;
+                          # false: they say "read the details in the post", which carries every story in full
+  timezone: "Asia/Kathmandu"
+  keep_days: 3                  # how long stories stay on the site
+  per_section: 24               # stories per section on the home page
+
+# Sections, in the order shown. Each story gets the category whose words it
+# matches most (English and Nepali); with no match it stays "general".
+categories:
+  - slug: politics
+    name: Politics
+    name_ne: राजनीति
+    color: "#c62828"
+    words: [government, minister, parliament, election, party, prime minister, president, cabinet, congress, uml,
+            maoist, protest, vote, diplomat, sanction, सरकार, मन्त्री, संसद, निर्वाचन, चुनाव, पार्टी, प्रधानमन्त्री,
+            राष्ट्रपति, मन्त्रिपरिषद्, कांग्रेस, एमाले, माओवादी, आन्दोलन]
+  - slug: economy
+    name: Economy
+    name_ne: अर्थ
+    color: "#2e7d32"
+    words: [economy, market, bank, budget, inflation, trade, stock, nepse, rupee, dollar, investment, tax, gdp,
+            remittance, price, business, अर्थतन्त्र, बजार, बैंक, बजेट, मूल्यवृद्धि, व्यापार, सेयर, नेप्से, रुपैयाँ, लगानी,
+            कर, रेमिट्यान्स, मूल्य]
+  - slug: disaster
+    name: Disaster & Weather
+    name_ne: विपद् र मौसम
+    color: "#e65100"
+    words: [earthquake, flood, landslide, avalanche, storm, cyclone, monsoon, rain, snow, wildfire, fire, drought,
+            tsunami, weather, evacuat, rescue, भूकम्प, बाढी, पहिरो, हिमपहिरो, आँधी, वर्षा, हिमपात, आगलागी, डढेलो,
+            खडेरी, मौसम, उद्धार]
+  - slug: sports
+    name: Sports
+    name_ne: खेलकुद
+    color: "#1565c0"
+    words: [cricket, football, match, tournament, cup, league, olympic, athlete, goal, wicket, coach, champion,
+            क्रिकेट, फुटबल, खेल, प्रतियोगिता, कप, लिग, खेलाडी, गोल, विकेट, प्रशिक्षक, च्याम्पियन]
+  - slug: technology
+    name: Technology
+    name_ne: प्रविधि
+    color: "#6a1b9a"
+    words: [technology, internet, ai, artificial intelligence, app, smartphone, cyber, software, startup, digital,
+            satellite, space, प्रविधि, इन्टरनेट, एप, मोबाइल, साइबर, सफ्टवेयर, डिजिटल, भू-उपग्रह]
+  - slug: health
+    name: Health
+    name_ne: स्वास्थ्य
+    color: "#00838f"
+    words: [health, hospital, disease, virus, vaccine, doctor, patient, outbreak, dengue, cholera, covid, medicine,
+            स्वास्थ्य, अस्पताल, रोग, भाइरस, खोप, चिकित्सक, बिरामी, डेंगु, हैजा, औषधि]
+  - slug: entertainment
+    name: Entertainment
+    name_ne: मनोरञ्जन
+    color: "#ad1457"
+    words: [film, movie, music, actor, actress, singer, festival, concert, celebrity, song, चलचित्र, फिल्म, संगीत,
+            अभिनेता, अभिनेत्री, गायक, गायिका, चाड, कन्सर्ट, गीत]
+
+# Stories about Nepal from world sources are moved to the Nepal section, and
+# stories from Nepali outlets that name another country (and no Nepali place)
+# go to World.
+nepal_words: [nepal, kathmandu, pokhara, lalitpur, bhaktapur, biratnagar, birgunj, everest, himalaya, terai,
+              नेपाल, काठमाडौं, पोखरा, ललितपुर, भक्तपुर, विराटनगर, वीरगञ्ज, सगरमाथा, हिमाल, तराई]
+foreign_words: [india, china, pakistan, bangladesh, sri lanka, bhutan, afghanistan, indonesia, japan, korea, russia,
+                ukraine, israel, gaza, iran, iraq, syria, saudi, qatar, uae, dubai, yemen, turkey, egypt, europe, uk,
+                britain, france, germany, spain, italy, america, united states, us president, canada, australia,
+                brazil, mexico, peru, africa, myanmar, thailand, malaysia, philippines, vietnam,
+                भारत, चीनको, चीनले, चीनमा, चिनियाँ, पाकिस्तान, बंगलादेश, श्रीलंका, भुटान, अफगानिस्तान, इन्डोनेसिया,
+                जापान, कोरिया, रुसको, रुसले, रुसमा, रुसी, युक्रेन, इजरायल, गाजामा, गाजाको, गाजाले, इरान, इराक, सिरिया, साउदी, कतार, युएई, दुबई, यमन, टर्की, इजिप्ट, युरोप,
+                बेलायत, फ्रान्स, जर्मनी, स्पेन, इटाली, अमेरिका, क्यानडा, अष्ट्रेलिया, ब्राजिल, मेक्सिको, पेरु, अफ्रिका,
+                म्यानमार, थाइल्यान्ड, मलेसिया, फिलिपिन्स, भियतनाम]
+
+bulletins:
+  times: ["06:00", "12:00", "17:00", "21:00"]   # Nepal time: the only videos of the day
+  window_minutes: 60      # the first run up to this long after a time makes that bulletin
+                          # (GitHub's scheduled runs are often 5-30 minutes late)
+  stories: 7             # each bulletin gathers today's news since the last one (no story twice)
+  nepal_stories: 5        # how many of them are from Nepal
+  min_stories: 3          # only today's news (Nepal time) is used; with fewer stories than this, no bulletin
+  language_only: true     # only stories in the video's language (Nepali, for now)
+
+# News cards: new news is posted to Facebook (and Telegram) as soon as it is
+# found and confirmed: a post with a news card (photo) and the story in full.
+# Breaking stories also skip the quiet hours.
+cards:
+  enabled: true
+  language: ne            # ne or en: the card's language
+  language_only: true     # true: only stories with text in that language (Nepali only, for now)
+  min_sources: 2          # only stories at least this many different outlets carry
+  max_age_hours: 6        # only stories this fresh (and always from today)
+  per_run: 3              # at most this many single cards per run (a run every 15 minutes)
+  min_gap_minutes: 20     # between single cards (breaking news doesn't wait)
+  max_per_day: 10         # single cards a day, when digests are off (breaking news isn't limited)
+  quiet_hours: ["23:00", "06:00"]   # Nepal time: no cards or digests, except breaking news
+
+# A digest: several newly confirmed stories in one photo (a numbered list of headlines,
+# each with a short detail in small letters), with every story's detail in the post's
+# text. On: news is posted this way, and only breaking news gets a card of its own.
+# Fewer, fuller posts are kinder to a new Page: a burst of posts can look like spam.
+digest:
+  enabled: true
+  every_minutes: 120      # at most one digest this often
+  min_stories: 3          # wait until at least this many new stories
+  max_stories: 10
+  max_per_day: 8
+  detail_chars: 350       # each story's detail in the post's text, ending at a full sentence
+
+# Notices from government offices' and political parties' own websites (feeds.yaml,
+# issuer). Each is posted as a card labelled "सरकारी सूचना" or "पार्टी विज्ञप्ति" that
+# names who issued it: that is their statement, so it is always credited to them, even
+# with show_sources off. Party news is never counted as confirming a story, and every
+# party gets the same limit. Quiet hours and the card language are the cards'.
+notices:
+  enabled: true
+  parties: true           # false: post government notices only
+  per_run: 1
+  max_per_day: 4
+  per_source_per_day: 1   # the same limit for every office and every party
+  # Not news: tenders and purchases, job and staff-transfer notices, greetings (words in the title)
+  skip_words: [बोलपत्र, खरिद सम्बन्धी, खरिदका लागि, सेवा खरिद, टेन्डर, tender, procurement, LOI, आशयको सूचना, दरखास्त, आवेदन, अन्तर्वार्ता,
+               मनोनयन, सरुवा, पदस्थापन, लिलाम, कोटेशन, quotation, EOI, expression of interest, सूचीकृत,
+               शुभकामना, बधाई, खटिनु, अभिमुखीकरण]
+  # Titles that only name the notice's kind: posted with the issuer's name and the notice's
+  # own text, or not at all when it has none
+  generic_titles: [हार्दिक अपिल, अपिल, प्रेस विज्ञप्ति, प्रेश विज्ञप्ती, विज्ञप्ति, विज्ञप्ती, प्रेस नोट, सूचना, जरुरी सूचना, शोक वक्तव्य,
+                   समाचार, press release, press note, notice]
+
+# Photos on cards. An office's or party's notice shows its own photo when its website has
+# one. Otherwise a stock photo from Pexels (free, pexels.com/api; secret PEXELS_API_KEY)
+# marked "प्रतीकात्मक तस्बिर" (symbolic photo), never for a party's statement. News
+# outlets' photos are never used: they belong to the outlets and their photographers.
+photos:
+  symbolic: true
+  queries:                # what to search for when Claude gave no keywords (by section)
+    politics: parliament building
+    economy: money finance
+    disaster: rescue team
+    sports: sports stadium
+    technology: technology
+    health: hospital
+    entertainment: concert stage
+    gov: government office
+    general: newspaper
+
+emergency:
+  # auto:   post at once when at least `min_sources` different sources report the
+  #         same event within `window_hours`, or an official feed (USGS, GDACS) does.
+  # review: send every alert to the admin Telegram chat only; a person posts it.
+  mode: auto
+  video: false            # false: breaking news is posted at once as a post with a card; videos are only
+                          # the four daily bulletins. true: also an alert video (Facebook, TikTok, ...)
+  min_sources: 2
+  window_hours: 6
+  max_age_hours: 3        # only alert on news this fresh
+  words: [earthquake, tsunami, flood, flash flood, landslide, avalanche, cyclone, wildfire, explosion, blast,
+          plane crash, bus accident, collapse, evacuation, state of emergency, curfew, glacial lake, outburst,
+          भूकम्प, सुनामी, बाढी, पहिरो, हिमपहिरो, विस्फोट, बस दुर्घटना, विमान दुर्घटना, हवाई दुर्घटना, कर्फ्यु,
+          संकटकाल, हिमताल]     # not plain दुर्घटना: everyday road accidents go out as ordinary cards
+  usgs_nepal_magnitude: 4.0    # quakes in or near Nepal at least this strong
+  usgs_world_magnitude: 6.5    # quakes anywhere at least this strong
+  gdacs_levels: [Red, Orange]
+
+video:
+  enabled: true
+  formats: [vertical]     # vertical (1080x1920: Reels, Shorts, TikTok) and/or horizontal (1920x1080)
+  language: ne            # ne or en: narration and on-screen language (Nepali bulletins use Nepali-language
+                          # stories, or any story once Claude translates them)
+  fps: 25
+  voice:
+    engine: auto          # auto: Azure if its key is set, else Piper. Or: azure, piper
+    speed: 1.0            # 0.9 is slower and calmer, 1.1 faster
+    allow_robotic: false  # with no natural voice: false = no narration, true = espeak-ng (robotic)
+    piper:                # free voices, tried in order; downloaded once and cached
+      en: [en_US-ryan-high, en_US-lessac-high, en_US-lessac-medium]
+      ne: [ne_NP-google-medium, ne_NP-google-x_low]
+    azure:                # needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION (README.md)
+      en: en-US-AndrewNeural
+      ne: ne-NP-SagarNeural     # or ne-NP-HemkalaNeural (female)
+  music: true
+  handles: "@newsbellnepal"   # shown on the closing card and the bottom bar
+
+ai:
+  enabled: auto           # auto: on when ANTHROPIC_API_KEY is set
+  model: claude-haiku-5-5 # the low-cost model: short summaries need nothing bigger
+  fallbacks: false        # true only with a model that offers server-side fallback (Opus, Sonnet)
+  effort: low
+  batch: 15               # stories per request
+  max_per_run: 60
+
+# What posts show. Stories are always checked against at least two outlets
+# (cards.min_sources) before posting, whatever is shown.
+posts:
+  show_sources: false     # false: no outlet names or links in cards, captions or videos (stories are still
+                          # checked against two sources; posts don't say so)
+  outlet_summaries: true  # the detail under a headline is Claude's summary in News Bell's own words
+                          # (ANTHROPIC_API_KEY); until Claude has written one, true shows the outlet's own
+                          # short teaser (about 220 characters) and false shows the headline only
+
+# Where videos and posts go. A platform posts only when it is enabled here AND
+# its secrets are set (README.md lists them); otherwise it is skipped.
+publish:
+  youtube: {enabled: true, privacy: public}            # the vertical video as a YouTube Short
+  tiktok:
+    enabled: true
+    mode: direct          # direct: posted with its caption (private until TikTok audits the app)
+                          # draft:  sent to the TikTok app's inbox; you add a caption and tap post
+    privacy: PUBLIC_TO_EVERYONE
+    redirect_uri: "https://silent4-u.github.io/Manish8u/auth.html"   # must match the TikTok app's setting
+                       # direct: posted at once (private until TikTok's app audit is passed)
+                       # draft:  sent to the TikTok app's inbox; you tap post (no audit needed)
+  facebook: {enabled: true, graph_version: v21.0}      # a Facebook Page: the video as a Reel, plus a link post
+  instagram: {enabled: true, graph_version: v21.0}     # the Instagram professional account linked to the Page:
+                                                        # bulletins as Reels; digests, breaking news and notices
+                                                        # as photo posts (found from the Page; IG_USER_ID optional)
+  telegram: {enabled: false}                           # optional channel; its admin chat is used for review mode
+  x: {enabled: false}                                  # optional: text and link; X's API may need a paid plan

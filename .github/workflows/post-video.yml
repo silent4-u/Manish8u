@@ -1,0 +1,109 @@
+# Post a video with News Bell's headline, to the Facebook Page (as a video) and
+# Instagram (as a Reel). The video is framed in News Bell's style first: the
+# headline above it, a short detail and the credit below it.
+#
+# 1. Put the video in a draft release: Releases > Draft a new release, give it a
+#    tag such as video-1, attach the video file, and press "Save draft". A draft
+#    is private: only people who can edit the repository see it.
+# 2. Actions > Post a video > Run workflow: give that tag, our headline, a short
+#    detail and the credit (who made the video).
+#
+# Only post a video News Bell may use: its own, or one its maker shares for others
+# to use (credited). Another news outlet's video brings copyright claims.
+
+name: Post a video
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "The draft release's tag holding the video (empty: the newest release with a video)"
+        required: false
+        default: ""
+      headline:
+        description: "Our headline (Nepali), shown on the video and in the caption"
+        required: true
+      details:
+        description: "A short detail, under the video and in the caption"
+        required: false
+        default: ""
+      credit:
+        description: "Who made the video, e.g. भिडियो: प्रधानमन्त्री कार्यालय"
+        required: false
+        default: ""
+      publish:
+        description: "Really post (off: only make the framed video, kept as a download)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write                 # to read a draft release's files
+
+concurrency:
+  group: post-video
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: news-hub
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: news-hub/requirements.txt
+
+      - name: System packages (video, fonts)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-noto-core libraqm0
+
+      - run: pip install -r requirements.txt
+
+      - name: Download the video from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release }}
+        run: |
+          mkdir -p data/manual
+          # releases, drafts included (they need this workflow's write access to be listed)
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq \
+            "[.[] | select(\"$TAG\" == \"\" or .tag_name == \"$TAG\" or .name == \"$TAG\")
+                  | select(any(.assets[]; .name | test(\"\\\\.(mp4|mov|m4v|webm|mkv)$\"; \"i\")))][0].id")
+          if [ -z "$id" ] || [ "$id" = "null" ]; then echo "No release with a video found (tag: '$TAG')"; exit 1; fi
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq \
+            '[.[] | select(.name | test("\\.(mp4|mov|m4v|webm|mkv)$"; "i"))][0] | "\(.id) \(.name)"')
+          name=${asset#* }
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/${asset%% *}" > "data/manual/input-$name"
+          ls -la data/manual
+
+      - name: Frame the video and post it
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          HEADLINE: ${{ inputs.headline }}
+          DETAILS: ${{ inputs.details }}
+          CREDIT: ${{ inputs.credit }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          f=$(ls data/manual/input-* | head -1)
+          args=""
+          [ "$PUBLISH" = "true" ] && args="--publish"
+          python -m newshub post-video --file "$f" --headline "$HEADLINE" --details "$DETAILS" --credit "$CREDIT" $args
+
+      - name: Keep the framed video as a download
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: framed-video
+          path: news-hub/data/manual/framed-*.mp4
+          retention-days: 7
+          if-no-files-found: ignore

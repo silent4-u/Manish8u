@@ -1,0 +1,97 @@
+# News sources. Each needs: name, url, region (nepal or world), lang (en or ne).
+# Optional: category (a default when no keyword matches), kind (rss, usgs, gdacs, page, json),
+# issuer (gov or party: an office's or party's own website; see the end of this file).
+# A feed that fails is skipped and logged; check the log after the first runs and
+# remove or fix any address that keeps failing.
+#
+# Only headlines, a short snippet and a link back are shown, as news aggregators do.
+# Read each publisher's terms for their feeds, and ask them before any commercial use.
+
+feeds:
+  # Nepal, English
+  - {name: The Kathmandu Post, url: "https://kathmandupost.com/rss", region: nepal, lang: en}
+  - {name: Onlinekhabar English, url: "https://english.onlinekhabar.com/feed", region: nepal, lang: en}
+  # The Himalayan Times: its old feed address (/feed) returns 404; add the new one here when found.
+  - {name: Nepali Times, url: "https://nepalitimes.com/feed", region: nepal, lang: en}
+  # Nepal, Nepali
+  - {name: अनलाइनखबर, url: "https://www.onlinekhabar.com/feed", region: nepal, lang: ne}
+  - {name: रातोपाटी, url: "https://ratopati.com/feed", region: nepal, lang: ne}
+  - {name: बीबीसी नेपाली, url: "https://feeds.bbci.co.uk/nepali/rss.xml", region: nepal, lang: ne}
+  # World
+  - {name: BBC News, url: "https://feeds.bbci.co.uk/news/world/rss.xml", region: world, lang: en}
+  - {name: Al Jazeera, url: "https://www.aljazeera.com/xml/rss/all.xml", region: world, lang: en}
+  - {name: The Guardian, url: "https://www.theguardian.com/world/rss", region: world, lang: en}
+  - {name: NPR, url: "https://feeds.npr.org/1004/rss.xml", region: world, lang: en}
+  - {name: UN News, url: "https://news.un.org/feed/subscribe/en/news/all/rss.xml", region: world, lang: en}
+  - {name: BBC Sport, url: "https://feeds.bbci.co.uk/sport/rss.xml", region: world, lang: en, category: sports}
+  - {name: BBC Technology, url: "https://feeds.bbci.co.uk/news/technology/rss.xml", region: world, lang: en, category: technology}
+  # Official alerts, used for emergencies
+  - {name: USGS Earthquakes, url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson", region: world, lang: en, kind: usgs, category: disaster}
+  - {name: GDACS, url: "https://www.gdacs.org/xml/rss.xml", region: world, lang: en, kind: gdacs, category: disaster}
+
+  # Official notices from the offices' own websites (kind: page reads a web page's
+  # notice list: `item` matches one notice, with the named parts link, title, date,
+  # summary and image). A notice counts as a confirming source for news, and a
+  # newsworthy one is posted on its own as a "सरकारी सूचना" naming the office
+  # (config.yaml, notices). The offices' list pages show only their logo, not photos.
+  # Websites change their layout now and then: when a feed here keeps reporting 0
+  # stories in the log, its `item` pattern needs updating.
+  - name: गृह मन्त्रालय
+    url: "https://moha.gov.np/latest"
+    region: nepal
+    lang: ne
+    kind: page
+    issuer: gov
+    item: '<span class="np">(?P<date>[^<]+)</span>\s*</td>\s*<td[^>]*>\s*<a href="(?P<link>[^"]+/post/[^"]+)"[^>]*>(?P<title>.*?)</a>'
+  - name: परराष्ट्र मन्त्रालय
+    url: "https://mofa.gov.np/category/presscategory/"
+    region: nepal
+    lang: ne
+    kind: page
+    issuer: gov
+    item: &giwms 'card__title">\s*<a href="\s*(?P<link>[^"]+?)\s*"[^>]*>(?P<title>.*?)</a>[\s\S]{0,800}?post__date">[\s\S]{0,200}?</i>\s*(?P<date>[^<]+?)\s*</p>'
+  - name: प्रधानमन्त्री तथा मन्त्रिपरिषद्को कार्यालय
+    url: "https://www.opmcm.gov.np/category/cabinet-decision/"
+    region: nepal
+    lang: ne
+    kind: page
+    issuer: gov
+    category: politics
+    item: *giwms
+  # Not read yet: the Ministry of Finance (mof.gov.np) and the Ministry of Federal Affairs
+  # (mofaga.gov.np) refused connections when this was set up. Add them like the ones
+  # above once their sites answer.
+
+  # Political parties' own news and press releases (the parties in the federal
+  # parliament that publish them on their websites). Posted only as a clearly labelled
+  # "पार्टी विज्ञप्ति" naming the party, never as confirmed news, and each party gets
+  # the same daily limit (config.yaml, notices).
+  - name: राष्ट्रिय स्वतन्त्र पार्टी
+    url: "https://api.rspnepal.org/blog-details/press?page=1&limit=9"
+    region: nepal
+    lang: ne
+    kind: json
+    issuer: party
+    category: politics
+    items: results
+    title: titleNp
+    date: createdAt
+    summary: detail
+    image: coverImage
+    link: "https://rspnepal.org/news/{slug}"
+  - name: नेपाली कांग्रेस
+    url: "https://nepalicongress.org/news/"
+    region: nepal
+    lang: ne
+    kind: page
+    issuer: party
+    category: politics
+    item: '(?:<img src="(?P<image>[^"]+)"[^>]*>\s*</a>\s*<div[^>]*>\s*<div[^>]*)?>\s*(?P<date>[०-९]{1,2} [ऀ-ॿ]+ [०-९]{4})\s*</div>\s*<div[^>]*>[^<]*</div>\s*</div>\s*<a href="(?P<link>/news/[^"]+/)">\s*<h2[^>]*>(?P<title>[^<]+)</h2>'
+  - name: नेकपा (एमाले)
+    url: "https://cpnuml.org/news/latest"
+    region: nepal
+    lang: ne
+    kind: page
+    issuer: party
+    category: politics
+    item: '<a href="(?P<link>/news/latest/\d+)"[^>]*>(?:\s*<div[^>]*>\s*<img src="(?P<image>[^"]+)")?[\s\S]{0,2500}?<h3[^>]*>(?P<title>[^<]+)</h3>\s*<p[^>]*>(?P<date>[\s\S]{0,200}?)</p>\s*<p[^>]*>(?P<summary>[^<]*)</p>'

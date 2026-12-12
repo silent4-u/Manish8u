@@ -1,0 +1,65 @@
+# TikTok login for News Bell, done on GitHub so no computer setup is needed.
+#
+# 1. Run it with the code box empty: the log prints the TikTok login link.
+# 2. Open the link, log in and allow access. Copy the whole address of the page
+#    you land on (it may show 404; that's fine).
+# 3. Run it again with that address in the code box, within a few minutes.
+#
+# The login is stored encrypted with the TIKTOK_CLIENT_SECRET secret, in the
+# same cache that carries News Bell's state between runs.
+
+name: TikTok login
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "The address you landed on after logging in (empty: print the login link)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: news-hub                 # never at the same time as a News Bell run, which saves the same cache
+  cancel-in-progress: false
+
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: news-hub
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: news-hub/requirements.txt
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore News Bell's state
+        uses: actions/cache/restore@v4
+        with:
+          path: news-hub/data
+          key: news-data-${{ github.run_id }}
+          restore-keys: news-data-
+
+      - name: Log in to TikTok
+        env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          CODE: ${{ inputs.code }}
+        run: python -m newshub tiktok-login --code "$CODE"
+
+      - name: Save the login with News Bell's state
+        if: inputs.code != ''
+        uses: actions/cache/save@v4
+        with:
+          path: news-hub/data
+          key: news-data-${{ github.run_id }}
