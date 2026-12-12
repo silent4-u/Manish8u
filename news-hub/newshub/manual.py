@@ -139,6 +139,7 @@ def facebook_video(post, video, cfg, state):
             f"https://graph-video.facebook.com/{ver}/{page}/videos", timeout=1200,
             data={"title": post["title"][:250], "description": post["caption"], "access_token": tok},
             files={"source": (Path(video).name, fh, "video/mp4")}), "Facebook video")
+    post["_fb_video_id"] = r.json().get("id")       # its address is reused for Instagram
     return f"Facebook video {r.json().get('id')}"
 
 
