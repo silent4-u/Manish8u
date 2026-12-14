@@ -91,6 +91,7 @@ bulletins:
   detail_chars: 450       # of each story's detail, ending at a full sentence
   target_minutes: 6.5     # stories are added until the video is about this long...
   max_minutes: 8          # ...and never longer than this
+  crf: 28                 # video compression for these long videos (higher: smaller file; the videos' is 23)
 
 # News cards: new news is posted to Facebook (and Telegram) as soon as it is
 # found and confirmed: a post with a news card (photo) and the story in full.

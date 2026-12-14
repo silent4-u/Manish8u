@@ -545,7 +545,7 @@ def estimate_seconds(cfg, stories, narrate="ai", detail_chars=450, now=None):
             + max(3.5, talk(outro_t) + 1.3))
 
 
-def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", detail_chars=450):
+def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", detail_chars=450, crf=None):
     """Render the video(s) for a bulletin, a digest or an alert. Returns {format: path}."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -602,7 +602,8 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", det
             segs.append({"type": "outro", "start": start, "dur": durs[-1], "layer": r.outro_layer(), "wipe_in": True})
             out = out_dir / f"{kind}-{fmt}.mp4"
             cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{r.W}x{r.H}",
-                   "-r", str(r.fps), "-i", "-", "-i", str(wav), "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+                   "-r", str(r.fps), "-i", "-", "-i", str(wav), "-c:v", "libx264", "-preset", "medium",
+                   "-crf", str(crf or cfg["video"].get("crf", 23)),
                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(out)]
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
             n = int(total * r.fps)

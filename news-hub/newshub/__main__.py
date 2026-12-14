@@ -458,7 +458,7 @@ def run(args):
         if stories:
             print(f"Bulletin {slot}: {len(stories)} stories")
             videos = make_video(cfg, "bulletin", stories, narrate=b.get("narrate", "ai"),
-                                detail_chars=b.get("detail_chars", 450))
+                                detail_chars=b.get("detail_chars", 450), crf=b.get("crf"))
             res = publish.publish(bulletin_post(stories, cfg, now), videos, cfg, state, dry_run=not args.publish)
             if publish.failed(res):                     # retried by the next run inside the bulletin's window
                 print("  bulletin not posted anywhere: tried again next run")
@@ -473,13 +473,13 @@ def run(args):
     print("Done.")
 
 
-def make_video(cfg, kind, stories, sources=None, narrate="ai", detail_chars=450):
+def make_video(cfg, kind, stories, sources=None, narrate="ai", detail_chars=450, crf=None):
     if not cfg["video"]["enabled"]:
         return {}
     from . import video
     try:
         return video.make(cfg, kind, stories, DATA / "videos", sources=sources, narrate=narrate,
-                          detail_chars=detail_chars)
+                          detail_chars=detail_chars, crf=crf)
     except Exception as e:                         # a failed video must not stop the posts or the site
         print(f"  video FAILED: {e}")
         return {}
