@@ -485,21 +485,48 @@ def hit():
 
 # ---- making a video -----------------------------------------------------------------------
 
-def narration(cfg, kind, stories, now):
+CHARS_PER_SECOND = 14            # how fast the Nepali Piper voice reads (measured: 14 characters a second)
+
+
+def sentences(text, limit):
+    """At most limit characters of text, ending at a full sentence when one fits."""
+    text = clean_text(text or "")
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind(p) for p in ("।", ". ", "? ", "! "))
+    if end >= limit // 3:
+        return cut[:end + 1].strip()
+    return cut.rsplit(" ", 1)[0].rstrip(",;:-") + "…"
+
+
+def narration(cfg, kind, stories, now, narrate="ai", detail_chars=450):
+    """What the voice reads: an intro, then for each story its headline and (narrate)
+    "titles": nothing more, "ai": Claude's summary when there is one, "full": the
+    story's detail (Claude's summary, else the outlet's own) up to detail_chars."""
     ne = cfg["video"]["language"] == "ne"
     site = cfg["site"]
     if kind == "alert":
         intro = f"{site['name_ne']}। ताजा खबर।" if ne else f"{site['name']}. Breaking news."
+    elif narrate == "full":
+        h = now.hour
+        part = ("बिहान" if h < 11 else "दिउँसो" if h < 16 else "साँझ" if h < 20 else "राति") if ne else \
+            ("morning" if h < 11 else "afternoon" if h < 16 else "evening")
+        intro = f"{site['name_ne']}। {part}का विस्तृत समाचार।" if ne else f"This is {site['name']}: this {part}'s news in full."
     else:
         part = "morning" if now.hour < 11 else "afternoon" if now.hour < 16 else "evening"
         intro = f"{site['name_ne']}। अहिलेका मुख्य समाचार।" if ne else f"This is {site['name']}. Here are the top stories this {part}."
+    lang = cfg["video"]["language"]
     lines = []
     for s in stories:
         ai = s.get("ai") or {}
-        if ne:
-            title, summ = ai.get("title_ne") or s["title"], ai.get("summary_ne") or ""
-        else:
-            title, summ = ai.get("title_en") or s["title"], ai.get("summary_en") or ""
+        title, summ = ai.get("title_ne" if ne else "title_en") or s["title"], ai.get("summary_ne" if ne else "summary_en") or ""
+        if narrate == "full" and not summ and outlet_summaries(cfg) and s.get("lang") == lang:
+            summ = s.get("summary", "")
+        if narrate == "full":
+            summ = sentences(summ, detail_chars)
+        elif narrate == "titles":
+            summ = ""
         lines.append([title.rstrip(".") + ".", summ] if summ else [title.rstrip(".") + "."])
     if website(cfg):
         outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
@@ -509,13 +536,22 @@ def narration(cfg, kind, stories, now):
     return intro, lines, outro
 
 
-def make(cfg, kind, stories, out_dir, log=print, sources=None):
-    """Render the video(s) for a bulletin or an alert. Returns {format: path}."""
+def estimate_seconds(cfg, stories, narrate="ai", detail_chars=450, now=None):
+    """About how long a video of these stories runs, from how much the voice reads."""
+    now = now or datetime.now(ZoneInfo(cfg["site"]["timezone"]))
+    intro_t, lines, outro_t = narration(cfg, "bulletin", stories, now, narrate, detail_chars)
+    talk = lambda t: len(t if isinstance(t, str) else " ".join(t)) / CHARS_PER_SECOND    # noqa: E731
+    return (max(3.2, talk(intro_t) + 1.3) + sum(max(6.0, talk(t) + 1.7) for t in lines)
+            + max(3.5, talk(outro_t) + 1.3))
+
+
+def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", detail_chars=450):
+    """Render the video(s) for a bulletin, a digest or an alert. Returns {format: path}."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     tz = ZoneInfo(cfg["site"]["timezone"])
     now = datetime.now(tz)
-    intro_t, lines, outro_t = narration(cfg, kind, stories, now)
+    intro_t, lines, outro_t = narration(cfg, kind, stories, now, narrate, detail_chars)
     made = {}
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)

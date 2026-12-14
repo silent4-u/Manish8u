@@ -77,14 +77,20 @@ foreign_words: [india, china, pakistan, bangladesh, sri lanka, bhutan, afghanist
                 बेलायत, फ्रान्स, जर्मनी, स्पेन, इटाली, अमेरिका, क्यानडा, अष्ट्रेलिया, ब्राजिल, मेक्सिको, पेरु, अफ्रिका,
                 म्यानमार, थाइल्यान्ड, मलेसिया, फिलिपिन्स, भियतनाम]
 
+# The full news videos: 5 to 8 minutes, each story's headline and detail read in full.
+# On Facebook they are ordinary videos (Reels are at most 90 s), on Instagram Reels.
 bulletins:
-  times: ["06:00", "12:00", "17:00", "21:00"]   # Nepal time: the only videos of the day
+  times: ["12:00", "18:00"]   # Nepal time
   window_minutes: 60      # the first run up to this long after a time makes that bulletin
                           # (GitHub's scheduled runs are often 5-30 minutes late)
-  stories: 7             # each bulletin gathers today's news since the last one (no story twice)
-  nepal_stories: 5        # how many of them are from Nepal
+  stories: 15             # candidates: each bulletin gathers today's news since the last one (no story twice)
+  nepal_stories: 11       # how many of them are from Nepal
   min_stories: 3          # only today's news (Nepal time) is used; with fewer stories than this, no bulletin
   language_only: true     # only stories in the video's language (Nepali, for now)
+  narrate: full           # full: each story's detail read aloud; ai: Claude's summary only; titles: headlines only
+  detail_chars: 450       # of each story's detail, ending at a full sentence
+  target_minutes: 6.5     # stories are added until the video is about this long...
+  max_minutes: 8          # ...and never longer than this
 
 # News cards: new news is posted to Facebook (and Telegram) as soon as it is
 # found and confirmed: a post with a news card (photo) and the story in full.
@@ -100,12 +106,13 @@ cards:
   max_per_day: 10         # single cards a day, when digests are off (breaking news isn't limited)
   quiet_hours: ["23:00", "06:00"]   # Nepal time: no cards or digests, except breaking news
 
-# A digest: several newly confirmed stories in one photo (a numbered list of headlines,
-# each with a short detail in small letters), with every story's detail in the post's
-# text. On: news is posted this way, and only breaking news gets a card of its own.
+# A digest: several newly confirmed stories in one post (a short video reading their
+# headlines, or a photo listing them), with every story's detail in the post's text. On: news is posted this way, and only breaking news gets a card of its own.
 # Fewer, fuller posts are kinder to a new Page: a burst of posts can look like spam.
 digest:
   enabled: true
+  format: video           # video: a short video reading the headlines (a Reel); photo: one photo listing them
+  video_max_seconds: 85   # fewer stories when the headlines would take longer
   every_minutes: 120      # at most one digest this often
   min_stories: 3          # wait until at least this many new stories
   max_stories: 10

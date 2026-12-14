@@ -38,7 +38,7 @@ env:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50             # a 5-8 minute news video takes a while to make and upload
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

@@ -5,7 +5,9 @@ set as environment variables (README.md says where each one comes from).
 With dry_run, nothing is sent: each post is printed instead.
 """
 
+import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -98,12 +100,42 @@ def upload_tiktok(url, video, size):
 
 # ---- Facebook Page: a Reel, or a link post --------------------------------------------
 
+REEL_MAX_SECONDS = 90            # Facebook Reels made through the API are at most this long
+
+
+def video_seconds(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)],
+                         capture_output=True, text=True).stdout
+    try:
+        return float(json.loads(out)["format"]["duration"])
+    except (ValueError, KeyError, TypeError):
+        return 0.0
+
+
+def facebook_video(post, video, cfg, state):
+    """A video on the Facebook Page as an ordinary video post: for videos longer than a Reel."""
+    creds = env("FB_PAGE_ID", "FB_PAGE_TOKEN")
+    if not creds:
+        return None
+    page, tok = creds
+    ver = cfg["publish"]["facebook"]["graph_version"]
+    with open(video, "rb") as fh:
+        r = raise_for(requests.post(
+            f"https://graph-video.facebook.com/{ver}/{page}/videos", timeout=1800,
+            data={"title": post["title"][:250], "description": post["caption"], "access_token": tok},
+            files={"source": (Path(video).name, fh, "video/mp4")}), "Facebook video")
+    post["_fb_video_id"] = r.json().get("id")       # its address is reused for Instagram
+    return f"Facebook video {r.json().get('id')}"
+
+
 def facebook(post, video, cfg, state):
     creds = env("FB_PAGE_ID", "FB_PAGE_TOKEN")
     if not creds:
         return None
     page, tok = creds
     ver = cfg["publish"]["facebook"]["graph_version"]
+    if video and video_seconds(video) > REEL_MAX_SECONDS:
+        return facebook_video(post, video, cfg, state)     # a long video: not a Reel
     if not video:
         r = raise_for(requests.post(f"https://graph.facebook.com/{ver}/{page}/feed", timeout=T, data={
             "message": post["caption"], "link": post["link"], "access_token": tok}), "Facebook post")
