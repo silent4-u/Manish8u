@@ -5,7 +5,9 @@ set as environment variables (README.md says where each one comes from).
 With dry_run, nothing is sent: each post is printed instead.
 """
 
+import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -98,12 +100,42 @@ def upload_tiktok(url, video, size):
 
 # ---- Facebook Page: a Reel, or a link post --------------------------------------------
 
+REEL_MAX_SECONDS = 90            # Facebook Reels made through the API are at most this long
+
+
+def video_seconds(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)],
+                         capture_output=True, text=True).stdout
+    try:
+        return float(json.loads(out)["format"]["duration"])
+    except (ValueError, KeyError, TypeError):
+        return 0.0
+
+
+def facebook_video(post, video, cfg, state):
+    """A video on the Facebook Page as an ordinary video post: for videos longer than a Reel."""
+    creds = env("FB_PAGE_ID", "FB_PAGE_TOKEN")
+    if not creds:
+        return None
+    page, tok = creds
+    ver = cfg["publish"]["facebook"]["graph_version"]
+    with open(video, "rb") as fh:
+        r = raise_for(requests.post(
+            f"https://graph-video.facebook.com/{ver}/{page}/videos", timeout=1800,
+            data={"title": post["title"][:250], "description": post["caption"], "access_token": tok},
+            files={"source": (Path(video).name, fh, "video/mp4")}), "Facebook video")
+    post["_fb_video_id"] = r.json().get("id")       # its address is reused for Instagram
+    return f"Facebook video {r.json().get('id')}"
+
+
 def facebook(post, video, cfg, state):
     creds = env("FB_PAGE_ID", "FB_PAGE_TOKEN")
     if not creds:
         return None
     page, tok = creds
     ver = cfg["publish"]["facebook"]["graph_version"]
+    if video and video_seconds(video) > REEL_MAX_SECONDS:
+        return facebook_video(post, video, cfg, state)     # a long video: not a Reel
     if not video:
         r = raise_for(requests.post(f"https://graph.facebook.com/{ver}/{page}/feed", timeout=T, data={
             "message": post["caption"], "link": post["link"], "access_token": tok}), "Facebook post")
@@ -118,6 +150,7 @@ def facebook(post, video, cfg, state):
     raise_for(requests.post(base, timeout=T, data={
         "upload_phase": "finish", "video_id": start["video_id"], "video_state": "PUBLISHED",
         "description": post["caption"], "access_token": tok}), "Facebook reel publish")
+    post["_fb_video_id"] = start["video_id"]        # its address is reused for Instagram
     return f"Facebook reel {start['video_id']}"
 
 
@@ -168,12 +201,36 @@ def ig_wait_and_publish(g, ig, cid, tok, what):
     return r.json().get("id")
 
 
+def fb_video_source(post, cfg, tries=30, wait=6):
+    """The public address of the video just posted on the Facebook Page, once Facebook
+    has processed it (it gives the address only then), or None."""
+    creds, vid = env("FB_PAGE_ID", "FB_PAGE_TOKEN"), post.get("_fb_video_id")
+    if not creds or not vid:
+        return None
+    g = f"https://graph.facebook.com/{cfg['publish']['facebook']['graph_version']}"
+    for _ in range(tries):
+        r = requests.get(f"{g}/{vid}", timeout=T, params={"fields": "source", "access_token": creds[1]})
+        if r.ok and r.json().get("source"):
+            return r.json()["source"]
+        time.sleep(wait)
+    return None
+
+
 def instagram(post, video, cfg, state):
+    """The video as an Instagram Reel. Instagram fetches it from the address of the same
+    video on the Facebook Page (posted just before); its direct upload, used only when
+    there is none, is refused to apps without Facebook Login for Business."""
     ig, tok = ig_account(cfg, state)
     if not ig or not video:
         return None
     ver = cfg["publish"]["instagram"]["graph_version"]
     g = f"https://graph.facebook.com/{ver}"
+    src = fb_video_source(post, cfg)
+    if src:
+        c = raise_for(requests.post(f"{g}/{ig}/media", timeout=T, data={
+            "media_type": "REELS", "video_url": src, "caption": ig_caption(post["caption"], cfg),
+            "access_token": tok}), "Instagram container").json()
+        return f"Instagram reel {ig_wait_and_publish(g, ig, c['id'], tok, 'reel')}"
     c = raise_for(requests.post(f"{g}/{ig}/media", timeout=T, data={
         "media_type": "REELS", "upload_type": "resumable", "caption": ig_caption(post["caption"], cfg),
         "access_token": tok}), "Instagram container").json()

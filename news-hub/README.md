@@ -9,24 +9,29 @@ A news website that runs itself. Every 15 minutes it:
    disaster & weather, sports, technology, health and entertainment. It uses
    English and Nepali keywords, or Claude when an API key is set. Claude also
    writes a short summary in English and Nepali for each story.
-3. **Posts the news in digests** to Facebook (and Telegram). About every two
+3. **Posts the news in digests** to Facebook and Instagram. About every two
    hours, the stories that at least two different outlets now carry, 3 to 10
-   of them, go out as one Nepali photo: a numbered list of headlines, each
-   with a short detail in small letters. The post's text has each story's
-   headline and detail, short and clear. At most 8 digests a day, from today's
-   news only, none overnight. Settings: `digest:` and `cards:` in
-   `config.yaml` (`digest.enabled: false` posts each story as its own card).
+   of them, go out as a short Nepali video (a Reel of about a minute, the
+   headlines read aloud). If the video fails, they go out as one photo: a
+   numbered list of headlines, each with a short detail. The post's text has
+   each story's headline and detail, short and clear. At most 8 digests a day,
+   from today's news only, none overnight. Settings: `digest:` and `cards:` in
+   `config.yaml` (`digest.format: photo` for photos; `digest.enabled: false`
+   posts each story as its own card).
 4. **Posts breaking news immediately**, as the same kind of post marked
    ताजा खबर. Breaking news is an emergency that two sources, or an official
    feed (a strong quake near Nepal, a GDACS red or orange alert), confirm.
 5. **Posts government and party notices** from the offices' and parties' own
    websites, as cards labelled सरकारी सूचना or पार्टी विज्ञप्ति that name who
    issued them ("Government and party notices" below).
-6. **Makes four video bulletins a day**, the only videos, at 06:00, 12:00,
-   17:00 and 21:00 Nepal time. Each gathers today's news since the last one,
-   never repeating a story. They are in Nepali, vertical 1080×1920, and go to
-   Facebook Reels and TikTok (and YouTube Shorts and Instagram Reels once
-   connected). Each video has:
+6. **Makes two full news videos a day**, at 12:00 and 18:00 Nepal time, 5 to
+   8 minutes long. Each gathers today's news since the last one, never
+   repeating a story, and the voice reads each story's headline and its detail
+   in full (`bulletins.narrate: full`). Stories are added until the video is
+   about 6.5 minutes (`target_minutes`), never more than 8 (`max_minutes`).
+   They are in Nepali, vertical 1080×1920, and go to the Facebook Page as
+   videos (Reels are at most 90 seconds) and to Instagram as Reels (and
+   TikTok and YouTube once connected). Each video has:
    - an intro sting;
    - a live clock and the Bikram Sambat date;
    - the headline and summary, and a scrolling ticker;
@@ -236,8 +241,9 @@ Set `video.voice.allow_robotic: true` to use the robotic espeak-ng voice instead
 
 | Setting | What it does |
 | --- | --- |
-| `bulletins.times` | When bulletins go out (Nepal time). Add more for more bulletins. |
-| `bulletins.stories`, `nepal_stories` | How many stories per bulletin, and how many of them from Nepal. |
+| `bulletins.times` | When the full news videos go out (Nepal time). Add more for more videos. |
+| `bulletins.stories`, `nepal_stories` | How many stories a video may choose from, and how many of them from Nepal. |
+| `bulletins.narrate`, `target_minutes`, `max_minutes` | `full`: each story's detail read aloud, the video about `target_minutes` long; `titles`: headlines only. |
 | `emergency.mode` | `auto`: post confirmed alerts at once. `review`: send them to the admin Telegram chat for a person to check. |
 | `emergency.min_sources` | How many different sources must report an event before it is posted. |
 | `emergency.usgs_nepal_magnitude` | Quakes near Nepal at least this strong are alerted. |

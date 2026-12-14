@@ -74,7 +74,8 @@ def bulletin_post(stories, cfg, now):
     if ne:
         part = "बिहान" if now.hour < 11 else "दिउँसो" if now.hour < 16 else "साँझ"
         date = bs_label(nepali_datetime.date.from_datetime_date(now.date()))
-        lines = [f"🔔 {site_cfg['name_ne']} | {part}का मुख्य समाचार, {date}", ""]
+        kind = "विस्तृत" if cfg["bulletins"].get("narrate") == "full" else "मुख्य"
+        lines = [f"🔔 {site_cfg['name_ne']} | {part}का {kind} समाचार, {date}", ""]
     else:
         part = "Morning" if now.hour < 11 else "Afternoon" if now.hour < 16 else "Evening"
         lines = [f"🔔 {site_cfg['name']} | {part} news, {now:%d %b %Y}", ""]
@@ -89,7 +90,7 @@ def bulletin_post(stories, cfg, now):
         lines.append(("थप समाचार: " if ne else "More news: ") + site_cfg["base_url"])
     lines.append(follow_line(cfg, ne))
     lines.append(" ".join(HASHTAGS))
-    title = (f"{part}का मुख्य समाचार: " if ne else f"{part} news: ") + headline(stories[0], cfg).replace("[SAMPLE] ", "")
+    title = (f"{part}का {kind} समाचार: " if ne else f"{part} news: ") + headline(stories[0], cfg).replace("[SAMPLE] ", "")
     heads = [headline(s, cfg).replace("[SAMPLE] ", "") for s in stories]
     return {"title": title[:95], "caption": "\n".join(lines),
             "short_caption": short_caption(lines[0], heads, cfg, HASHTAGS + ["#fyp"]),
@@ -250,8 +251,10 @@ def digest_post(leads, cfg, lang, now):
 
 
 def digest_step(clusters, cfg, state, now, dry_run, quiet):
-    """Several newly confirmed stories in one photo, at most every digest.every_minutes:
-    from min_stories to max_stories stories, Nepal first, the newest first."""
+    """Several newly confirmed stories in one post, at most every digest.every_minutes:
+    from min_stories to max_stories stories, Nepal first, the newest first. With
+    digest.format "video", a short video reading the headlines (a Reel: at most 90 s);
+    otherwise, or when the video fails, one photo listing them."""
     g, c = cfg["digest"], cfg["cards"]
     if quiet:
         print("  digest: quiet hours")
@@ -271,11 +274,24 @@ def digest_step(clusters, cfg, state, now, dry_run, quiet):
         print(f"  digest: {len(picks)} new stories so far, waiting for {g['min_stories']}")
         return
     picks = picks[:g["max_stories"]]
+    videos = {}
+    if g.get("format") == "video":                      # a short video: the headlines read aloud
+        from . import video
+        while len(picks) > g["min_stories"] and \
+                video.estimate_seconds(cfg, [p[0] for p in picks], "titles") > g.get("video_max_seconds", 85):
+            picks = picks[:-1]                          # a Reel is at most 90 seconds
+        videos = make_video(cfg, "digest", [p[0] for p in picks], narrate="titles")
     leads = [p[0] for p in picks]
-    from . import cards
-    img = cards.digest(leads, cfg, DATA / "cards" / f"digest-{now:%Y%m%d-%H%M}.png", lang, now)
-    print(f"  digest of {len(leads)} stories: " + " | ".join(s["title"][:40] for s in leads[:3]))
-    if publish.failed(publish.publish_card(digest_post(leads, cfg, lang, now), img, cfg, state, dry_run=dry_run)):
+    print(f"  digest of {len(leads)} stories{' (video)' if videos else ''}: "
+          + " | ".join(s["title"][:40] for s in leads[:3]))
+    post = digest_post(leads, cfg, lang, now)
+    if videos:
+        res = publish.publish(post, videos, cfg, state, dry_run=dry_run)
+    else:                                               # a photo: digests as photos, or the video failed
+        from . import cards
+        img = cards.digest(leads, cfg, DATA / "cards" / f"digest-{now:%Y%m%d-%H%M}.png", lang, now)
+        res = publish.publish_card(post, img, cfg, state, dry_run=dry_run)
+    if publish.failed(res):
         print("  digest not posted anywhere: tried again next run")
         return
     for _, cl in picks:
@@ -327,6 +343,24 @@ def cards_step(items, cfg, state, now, dry_run):
         digest_step(pending, cfg, state, now, dry_run, quiet)
     elif not posted:
         print("  no new card this run")
+
+
+def fit_to_length(stories, cfg, b):
+    """The stories, in order, that make a video of about target_minutes and never more
+    than max_minutes, each story's detail read in full."""
+    from . import video
+    target, most = b.get("target_minutes", 6.5) * 60, b.get("max_minutes", 8) * 60
+    out = []
+    for s in stories:
+        est = video.estimate_seconds(cfg, out + [s], "full", b.get("detail_chars", 450))
+        if est > most:
+            continue                                    # too long with this one: try a shorter story
+        out.append(s)
+        if est >= target:
+            break
+    print(f"  about {video.estimate_seconds(cfg, out, 'full', b.get('detail_chars', 450)) / 60:.1f} minutes "
+          f"with {len(out)} stories")
+    return out
 
 
 def pick_bulletin(items, cfg, used=()):
@@ -418,9 +452,13 @@ def run(args):
             # not marked done: a later run in the window tries again, as today's news comes in
             print(f"Bulletin {slot}: only {len(stories)} stories from today so far; trying again next run")
             stories = []
+        b = cfg["bulletins"]
+        if stories and b.get("narrate") == "full":
+            stories = fit_to_length(stories, cfg, b)
         if stories:
             print(f"Bulletin {slot}: {len(stories)} stories")
-            videos = make_video(cfg, "bulletin", stories)
+            videos = make_video(cfg, "bulletin", stories, narrate=b.get("narrate", "ai"),
+                                detail_chars=b.get("detail_chars", 450))
             res = publish.publish(bulletin_post(stories, cfg, now), videos, cfg, state, dry_run=not args.publish)
             if publish.failed(res):                     # retried by the next run inside the bulletin's window
                 print("  bulletin not posted anywhere: tried again next run")
@@ -435,12 +473,13 @@ def run(args):
     print("Done.")
 
 
-def make_video(cfg, kind, stories, sources=None):
+def make_video(cfg, kind, stories, sources=None, narrate="ai", detail_chars=450):
     if not cfg["video"]["enabled"]:
         return {}
     from . import video
     try:
-        return video.make(cfg, kind, stories, DATA / "videos", sources=sources)
+        return video.make(cfg, kind, stories, DATA / "videos", sources=sources, narrate=narrate,
+                          detail_chars=detail_chars)
     except Exception as e:                         # a failed video must not stop the posts or the site
         print(f"  video FAILED: {e}")
         return {}

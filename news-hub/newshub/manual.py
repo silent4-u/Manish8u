@@ -16,7 +16,6 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import requests
 from PIL import ImageDraw
 
 from . import DATA, publish
@@ -127,28 +126,13 @@ def caption(cfg, headline, details, credit):
     return "\n".join(parts)
 
 
-def facebook_video(post, video, cfg, state):
-    """The video on the Facebook Page, as an ordinary video post (Reels are 90 s at most)."""
-    creds = publish.env("FB_PAGE_ID", "FB_PAGE_TOKEN")
-    if not creds:
-        return None
-    page, tok = creds
-    ver = cfg["publish"]["facebook"]["graph_version"]
-    with open(video, "rb") as fh:
-        r = publish.raise_for(requests.post(
-            f"https://graph-video.facebook.com/{ver}/{page}/videos", timeout=1200,
-            data={"title": post["title"][:250], "description": post["caption"], "access_token": tok},
-            files={"source": (Path(video).name, fh, "video/mp4")}), "Facebook video")
-    return f"Facebook video {r.json().get('id')}"
-
-
 def post_video(cfg, src, headline, details="", credit="", dry_run=True):
     """Frame the video and post it to Facebook (video) and Instagram (Reel)."""
     framed = make(cfg, src, headline, details, credit)
     post = {"title": headline, "caption": caption(cfg, headline, details, credit), "link": "", "tags": []}
     print("  caption:\n    " + post["caption"].replace("\n", "\n    "))
     state = {"posts": []}
-    results = publish.send({"facebook": facebook_video, "instagram": publish.instagram}, post, framed, "video",
+    results = publish.send({"facebook": publish.facebook_video, "instagram": publish.instagram}, post, framed, "video",
                            cfg, state, dry_run, print)
     if publish.failed(results):
         raise SystemExit("not posted anywhere")
