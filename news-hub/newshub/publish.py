@@ -27,6 +27,16 @@ def raise_for(r, what):
     return r
 
 
+def meta(method, url, what, retry_wait=20, **kw):
+    """A Graph API call (no file in it) tried once more after a short wait when Meta
+    answers with a server error (5xx), which it says to retry; the reply, checked."""
+    r = requests.request(method, url, timeout=T, **kw)
+    if r.status_code >= 500:
+        time.sleep(retry_wait)
+        r = requests.request(method, url, timeout=T, **kw)
+    return raise_for(r, what)
+
+
 # ---- YouTube (Shorts) -------------------------------------------------------------
 
 def youtube(post, video, cfg, state):
@@ -113,19 +123,36 @@ def video_seconds(path):
 
 
 def facebook_video(post, video, cfg, state):
-    """A video on the Facebook Page as an ordinary video post: for videos longer than a Reel."""
+    """A video on the Facebook Page as an ordinary video post: for videos longer than a
+    Reel. Sent in pieces (Facebook's chunked upload): a long video is too big for one
+    request (Facebook answers HTTP 413)."""
     creds = env("FB_PAGE_ID", "FB_PAGE_TOKEN")
     if not creds:
         return None
     page, tok = creds
-    ver = cfg["publish"]["facebook"]["graph_version"]
+    url = f"https://graph-video.facebook.com/{cfg['publish']['facebook']['graph_version']}/{page}/videos"
+    size = Path(video).stat().st_size
+    s = meta("POST", url, "Facebook video start", data={"upload_phase": "start", "file_size": str(size),
+                                                         "access_token": tok}).json()
+    session, start, end = s["upload_session_id"], int(s["start_offset"]), int(s["end_offset"])
     with open(video, "rb") as fh:
-        r = raise_for(requests.post(
-            f"https://graph-video.facebook.com/{ver}/{page}/videos", timeout=1800,
-            data={"title": post["title"][:250], "description": post["caption"], "access_token": tok},
-            files={"source": (Path(video).name, fh, "video/mp4")}), "Facebook video")
-    post["_fb_video_id"] = r.json().get("id")       # its address is reused for Instagram
-    return f"Facebook video {r.json().get('id')}"
+        while start < end:
+            fh.seek(start)
+            chunk = fh.read(end - start)
+            for attempt in (1, 2, 3):                      # a piece that fails is sent again
+                r = requests.post(url, timeout=600, data={"upload_phase": "transfer", "upload_session_id": session,
+                                                          "start_offset": str(start), "access_token": tok},
+                                  files={"video_file_chunk": ("chunk", chunk, "application/octet-stream")})
+                if r.ok or attempt == 3:
+                    break
+                time.sleep(10)
+            t = raise_for(r, f"Facebook video piece at {start}").json()
+            start, end = int(t["start_offset"]), int(t["end_offset"])
+    meta("POST", url, "Facebook video finish", data={
+        "upload_phase": "finish", "upload_session_id": session, "title": post["title"][:250],
+        "description": post["caption"], "access_token": tok})
+    post["_fb_video_id"] = s["video_id"]            # its address is reused for Instagram
+    return f"Facebook video {s['video_id']}"
 
 
 def facebook(post, video, cfg, state):
@@ -188,16 +215,21 @@ def ig_caption(text, cfg):
     return cut.rstrip() + note
 
 
+class IGProcessingError(RuntimeError):
+    pass
+
+
 def ig_wait_and_publish(g, ig, cid, tok, what):
-    for _ in range(60):                                   # Instagram processes the media first
-        status = requests.get(f"{g}/{cid}", timeout=T, params={"fields": "status_code", "access_token": tok}).json()
+    for _ in range(90):                                   # Instagram processes the media first
+        status = requests.get(f"{g}/{cid}", timeout=T,
+                              params={"fields": "status_code,status", "access_token": tok}).json()
         if status.get("status_code") == "FINISHED":
             break
-        if status.get("status_code") == "ERROR":
-            raise RuntimeError(f"Instagram processing failed: {status}")
+        if status.get("status_code") == "ERROR":           # "status" says why (an error code and words)
+            raise IGProcessingError(f"Instagram {what} processing failed: {status.get('status') or status}")
         time.sleep(5)
-    r = raise_for(requests.post(f"{g}/{ig}/media_publish", timeout=T, data={
-        "creation_id": cid, "access_token": tok}), f"Instagram {what} publish")
+    r = meta("POST", f"{g}/{ig}/media_publish", f"Instagram {what} publish", data={
+        "creation_id": cid, "access_token": tok})
     return r.json().get("id")
 
 
@@ -227,10 +259,18 @@ def instagram(post, video, cfg, state):
     g = f"https://graph.facebook.com/{ver}"
     src = fb_video_source(post, cfg)
     if src:
-        c = raise_for(requests.post(f"{g}/{ig}/media", timeout=T, data={
-            "media_type": "REELS", "video_url": src, "caption": ig_caption(post["caption"], cfg),
-            "access_token": tok}), "Instagram container").json()
-        return f"Instagram reel {ig_wait_and_publish(g, ig, c['id'], tok, 'reel')}"
+        for attempt in (1, 2):                            # Instagram sometimes fails to fetch it: once more
+            c = meta("POST", f"{g}/{ig}/media", "Instagram container", data={
+                "media_type": "REELS", "video_url": src, "caption": ig_caption(post["caption"], cfg),
+                "access_token": tok}).json()
+            try:
+                return f"Instagram reel {ig_wait_and_publish(g, ig, c['id'], tok, 'reel')}"
+            except IGProcessingError as e:
+                if attempt == 2:
+                    raise
+                print(f"  {e}; trying once more")
+                time.sleep(30)
+                src = fb_video_source(post, cfg) or src
     c = raise_for(requests.post(f"{g}/{ig}/media", timeout=T, data={
         "media_type": "REELS", "upload_type": "resumable", "caption": ig_caption(post["caption"], cfg),
         "access_token": tok}), "Instagram container").json()
@@ -272,9 +312,8 @@ def instagram_photo(post, image, cfg, state):
     if not url:
         raise RuntimeError("no public address for the image (Facebook Page secrets needed)")
     g = f"https://graph.facebook.com/{cfg['publish']['instagram']['graph_version']}"
-    c = raise_for(requests.post(f"{g}/{ig}/media", timeout=T, data={
-        "image_url": url, "caption": ig_caption(post["caption"], cfg), "access_token": tok}),
-        "Instagram photo container").json()
+    c = meta("POST", f"{g}/{ig}/media", "Instagram photo container", data={
+        "image_url": url, "caption": ig_caption(post["caption"], cfg), "access_token": tok}).json()
     return f"Instagram photo {ig_wait_and_publish(g, ig, c['id'], tok, 'photo')}"
 
 
