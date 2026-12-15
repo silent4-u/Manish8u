@@ -40,7 +40,7 @@ permissions:
   contents: write                 # to read a draft release's files
 
 concurrency:
-  group: post-video
+  group: news-hub                 # never at the same time as a News Bell run: both save its state
   cancel-in-progress: false
 
 jobs:
@@ -65,6 +65,15 @@ jobs:
           sudo apt-get install -y -q ffmpeg fonts-noto-core libraqm0
 
       - run: pip install -r requirements.txt
+
+      # News Bell's state: the video's Instagram Reel joins its queue, and the next
+      # News Bell run puts it on the site and gives Instagram its address there
+      - name: Restore News Bell's state
+        uses: actions/cache/restore@v4
+        with:
+          path: news-hub/data
+          key: news-data-${{ github.run_id }}
+          restore-keys: news-data-
 
       - name: Download the video from the release
         env:
@@ -98,6 +107,13 @@ jobs:
           args=""
           [ "$PUBLISH" = "true" ] && args="--publish"
           python -m newshub post-video --file "$f" --headline "$HEADLINE" --details "$DETAILS" --credit "$CREDIT" $args
+
+      - name: Save News Bell's state
+        if: always() && inputs.publish
+        uses: actions/cache/save@v4
+        with:
+          path: news-hub/data
+          key: news-data-${{ github.run_id }}
 
       - name: Keep the framed video as a download
         if: always()

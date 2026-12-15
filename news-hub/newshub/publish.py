@@ -7,11 +7,16 @@ With dry_run, nothing is sent: each post is printed instead.
 
 import json
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
 
 import requests
+
+from . import DATA
+
+REELS = DATA / "reels"           # videos waiting to be fetched by Instagram from the site
 
 T = 60  # seconds, for ordinary API calls
 
@@ -248,13 +253,69 @@ def fb_video_source(post, cfg, tries=30, wait=6):
     return None
 
 
+def queue_reel(post, video, cfg, state):
+    """Keep the video for Instagram: it is put on the site (GitHub Pages) at the end of
+    this run, and the next run gives Instagram its address there (ig_flush)."""
+    REELS.mkdir(parents=True, exist_ok=True)
+    name = time.strftime("%Y%m%d-%H%M%S") + "-" + Path(video).name
+    shutil.copy2(video, REELS / name)
+    state.setdefault("ig_queue", []).append({"file": name, "caption": ig_caption(post["caption"], cfg),
+                                             "queued": time.time(), "tries": 0})
+    return f"Instagram reel queued ({name}): posted from the site on the next run"
+
+
+def ig_flush(cfg, state, log=print):
+    """Post the Reels waiting in the queue to Instagram, from their address on the site.
+    Instagram refuses Reels fetched from Facebook's own copy (error 2207076) and its
+    direct upload; a file on a site it can fetch is what its documentation asks for."""
+    queue = state.get("ig_queue") or []
+    if not queue:
+        return
+    ig, tok = ig_account(cfg, state)
+    base = cfg["site"]["base_url"].rstrip("/") + "/reels/"
+    g = f"https://graph.facebook.com/{cfg['publish']['instagram']['graph_version']}"
+    keep = []
+    for item in queue:
+        url, age_h = base + item["file"], (time.time() - item["queued"]) / 3600
+        try:
+            served = requests.head(url, timeout=30, allow_redirects=True).status_code == 200
+        except requests.RequestException:
+            served = False
+        if not served:
+            if age_h > 6:
+                log(f"  instagram: dropped {item['file']}: the site never served it (is GitHub Pages on?)")
+            else:
+                log(f"  instagram: {item['file']} waits for the site to serve it")
+                keep.append(item)
+            continue
+        if not ig:
+            log(f"  instagram: dropped {item['file']}: no Instagram account linked to the Page")
+            continue
+        try:
+            c = meta("POST", f"{g}/{ig}/media", "Instagram container", data={
+                "media_type": "REELS", "video_url": url, "caption": item["caption"], "access_token": tok}).json()
+            log(f"  instagram: Instagram reel {ig_wait_and_publish(g, ig, c['id'], tok, 'reel')} ({item['file']})")
+        except Exception as e:                       # tried again next run, three times in all
+            item["tries"] = item.get("tries", 0) + 1
+            log(f"  instagram: FAILED {item['file']} ({item['tries']}/3): {str(e)[:300]}")
+            if item["tries"] < 3:
+                keep.append(item)
+    state["ig_queue"] = keep
+    names = {i["file"] for i in keep}
+    for f in REELS.glob("*.mp4"):                      # posted or dropped: no longer needed
+        if f.name not in names:
+            f.unlink()
+
+
 def instagram(post, video, cfg, state):
-    """The video as an Instagram Reel. Instagram fetches it from the address of the same
-    video on the Facebook Page (posted just before); its direct upload, used only when
-    there is none, is refused to apps without Facebook Login for Business."""
+    """The video as an Instagram Reel. With publish.instagram.video_host "pages" it is
+    queued and fetched from the site on the next run (queue_reel, ig_flush); otherwise
+    Instagram fetches the Facebook video's address, or the direct upload is tried."""
     ig, tok = ig_account(cfg, state)
     if not ig or not video:
         return None
+    if cfg["publish"]["instagram"].get("video_host") == "pages":
+        return queue_reel(post, video, cfg, state)
     ver = cfg["publish"]["instagram"]["graph_version"]
     g = f"https://graph.facebook.com/{ver}"
     src = fb_video_source(post, cfg)

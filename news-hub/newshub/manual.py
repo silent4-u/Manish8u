@@ -131,9 +131,12 @@ def post_video(cfg, src, headline, details="", credit="", dry_run=True):
     framed = make(cfg, src, headline, details, credit)
     post = {"title": headline, "caption": caption(cfg, headline, details, credit), "link": "", "tags": []}
     print("  caption:\n    " + post["caption"].replace("\n", "\n    "))
-    state = {"posts": []}
+    from . import store
+    state = store.load_state()                    # its Instagram Reel joins News Bell's queue
     results = publish.send({"facebook": publish.facebook_video, "instagram": publish.instagram}, post, framed, "video",
                            cfg, state, dry_run, print)
+    if not dry_run:
+        store.save_state(state)
     if publish.failed(results):
         raise SystemExit("not posted anywhere")
     return framed, results

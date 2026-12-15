@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 import nepali_datetime
 
-from . import DATA, load_config, outlet_summaries, show_sources, website
+from . import DATA, PAGES, SITE, load_config, outlet_summaries, show_sources, website
 from . import ai, notices, publish, samples, site, store
 from .site import bs_label
 from .classify import find_emergencies, rank, same_event, sort_story, today, verified
@@ -412,6 +412,13 @@ def run(args):
     for s in items.values():
         sort_story(s, cfg)
 
+    if state.get("ig_queue"):
+        print("Instagram (videos queued in the last runs):")
+        if args.publish:
+            publish.ig_flush(cfg, state)
+        else:
+            print(f"  [dry run] {len(state['ig_queue'])} waiting")
+
     print("Emergencies:")
     confirmed, pending = find_emergencies(items, cfg, cfg["video"]["language"])
     mode = cfg["emergency"]["mode"]
@@ -468,9 +475,34 @@ def run(args):
 
     print("Website:")
     site.build(items, cfg, site.copy_videos(DATA / "videos"))
+    build_pages(cfg, state)
     store.save_items(items, cfg["site"]["keep_days"])
     store.save_state(state)
     print("Done.")
+
+
+def build_pages(cfg, state):
+    """What GitHub Pages serves: the website when it is on (site.website), else only a
+    plain page and the TikTok login page; and the videos waiting for Instagram."""
+    import shutil
+    if PAGES.exists():
+        shutil.rmtree(PAGES)
+    if website(cfg):
+        shutil.copytree(SITE, PAGES)
+    else:
+        PAGES.mkdir(parents=True)
+        (PAGES / "index.html").write_text(
+            f"<!doctype html><meta charset=utf-8><title>{cfg['site']['name']}</title>"
+            f"<p>{cfg['site']['name_ne']} · {cfg['site']['name']}: Facebook {cfg['site'].get('facebook', '')}",
+            encoding="utf-8")
+        if (SITE / "auth.html").exists():
+            shutil.copy2(SITE / "auth.html", PAGES / "auth.html")
+    queued = [i["file"] for i in state.get("ig_queue", []) if (publish.REELS / i["file"]).exists()]
+    if queued:
+        (PAGES / "reels").mkdir(exist_ok=True)
+        for name in queued:
+            shutil.copy2(publish.REELS / name, PAGES / "reels" / name)
+        print(f"  site: {len(queued)} video(s) for Instagram")
 
 
 def make_video(cfg, kind, stories, sources=None, narrate="ai", detail_chars=450, crf=None):

@@ -8,6 +8,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SITE = ROOT / "site"
+PAGES = ROOT / "pages"          # what GitHub Pages serves: the website (when on) and videos for Instagram
 
 
 def load_config():
