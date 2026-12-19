@@ -44,6 +44,7 @@ def load_state():
     state.setdefault("card_times", [])     # when cards were posted (ISO, Nepal time)
     state.setdefault("notice_log", [])     # "YYYY-MM-DD|office or party" for each notice posted
     state.setdefault("digest_times", [])   # when digests were posted (ISO, Nepal time)
+    state.setdefault("ig_queue", [])       # Reels waiting for Instagram: served from the site first
     return state
 
 

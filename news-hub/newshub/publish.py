@@ -7,11 +7,16 @@ With dry_run, nothing is sent: each post is printed instead.
 
 import json
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
 
 import requests
+
+from . import DATA
+
+REELS = DATA / "reels"           # videos waiting to be fetched by Instagram from the site
 
 T = 60  # seconds, for ordinary API calls
 
@@ -122,6 +127,33 @@ def video_seconds(path):
         return 0.0
 
 
+def fb_cover(video_id, video, tok, cfg):
+    """Best effort: the video's cover (its first frame, saved beside it as <name>-cover.jpg)
+    as its Facebook thumbnail; Facebook otherwise picks a frame from the middle. Returns a
+    note for the log. A cover that cannot be set never fails the post."""
+    cover = Path(video).with_name(Path(video).stem + "-cover.jpg")
+    if not cover.exists():
+        return ""
+    url = f"https://graph.facebook.com/{cfg['publish']['facebook']['graph_version']}/{video_id}/thumbnails"
+    why = ""
+    for attempt in (1, 2):                          # a video still being processed may refuse it at first
+        try:
+            with open(cover, "rb") as fh:
+                r = requests.post(url, timeout=T, data={"is_preferred": "true", "access_token": tok},
+                                  files={"source": ("cover.jpg", fh, "image/jpeg")})
+            if r.ok:
+                return ", cover set"
+            try:
+                why = f"HTTP {r.status_code}: {r.json().get('error', {}).get('message', '')[:120]}"
+            except ValueError:
+                why = f"HTTP {r.status_code}"
+        except requests.RequestException as e:
+            why = type(e).__name__
+        if attempt == 1:
+            time.sleep(20)
+    return f", cover not set ({why})"
+
+
 def facebook_video(post, video, cfg, state):
     """A video on the Facebook Page as an ordinary video post: for videos longer than a
     Reel. Sent in pieces (Facebook's chunked upload): a long video is too big for one
@@ -152,7 +184,7 @@ def facebook_video(post, video, cfg, state):
         "upload_phase": "finish", "upload_session_id": session, "title": post["title"][:250],
         "description": post["caption"], "access_token": tok})
     post["_fb_video_id"] = s["video_id"]            # its address is reused for Instagram
-    return f"Facebook video {s['video_id']}"
+    return f"Facebook video {s['video_id']}" + fb_cover(s["video_id"], video, tok, cfg)
 
 
 def facebook(post, video, cfg, state):
@@ -178,7 +210,7 @@ def facebook(post, video, cfg, state):
         "upload_phase": "finish", "video_id": start["video_id"], "video_state": "PUBLISHED",
         "description": post["caption"], "access_token": tok}), "Facebook reel publish")
     post["_fb_video_id"] = start["video_id"]        # its address is reused for Instagram
-    return f"Facebook reel {start['video_id']}"
+    return f"Facebook reel {start['video_id']}" + fb_cover(start["video_id"], video, tok, cfg)
 
 
 # ---- Instagram: Reels and photo posts --------------------------------------------------
@@ -248,13 +280,69 @@ def fb_video_source(post, cfg, tries=30, wait=6):
     return None
 
 
+def queue_reel(post, video, cfg, state):
+    """Keep the video for Instagram: it is put on the site (GitHub Pages) at the end of
+    this run, and the next run gives Instagram its address there (ig_flush)."""
+    REELS.mkdir(parents=True, exist_ok=True)
+    name = time.strftime("%Y%m%d-%H%M%S") + "-" + Path(video).name
+    shutil.copy2(video, REELS / name)
+    state.setdefault("ig_queue", []).append({"file": name, "caption": ig_caption(post["caption"], cfg),
+                                             "queued": time.time(), "tries": 0})
+    return f"Instagram reel queued ({name}): posted from the site on the next run"
+
+
+def ig_flush(cfg, state, log=print):
+    """Post the Reels waiting in the queue to Instagram, from their address on the site.
+    Instagram refuses Reels fetched from Facebook's own copy (error 2207076) and its
+    direct upload; a file on a site it can fetch is what its documentation asks for."""
+    queue = state.get("ig_queue") or []
+    if not queue:
+        return
+    ig, tok = ig_account(cfg, state)
+    base = cfg["site"]["base_url"].rstrip("/") + "/reels/"
+    g = f"https://graph.facebook.com/{cfg['publish']['instagram']['graph_version']}"
+    keep = []
+    for item in queue:
+        url, age_h = base + item["file"], (time.time() - item["queued"]) / 3600
+        try:
+            served = requests.head(url, timeout=30, allow_redirects=True).status_code == 200
+        except requests.RequestException:
+            served = False
+        if not served:
+            if age_h > 6:
+                log(f"  instagram: dropped {item['file']}: the site never served it (is GitHub Pages on?)")
+            else:
+                log(f"  instagram: {item['file']} waits for the site to serve it")
+                keep.append(item)
+            continue
+        if not ig:
+            log(f"  instagram: dropped {item['file']}: no Instagram account linked to the Page")
+            continue
+        try:
+            c = meta("POST", f"{g}/{ig}/media", "Instagram container", data={
+                "media_type": "REELS", "video_url": url, "caption": item["caption"], "access_token": tok}).json()
+            log(f"  instagram: Instagram reel {ig_wait_and_publish(g, ig, c['id'], tok, 'reel')} ({item['file']})")
+        except Exception as e:                       # tried again next run, three times in all
+            item["tries"] = item.get("tries", 0) + 1
+            log(f"  instagram: FAILED {item['file']} ({item['tries']}/3): {str(e)[:300]}")
+            if item["tries"] < 3:
+                keep.append(item)
+    state["ig_queue"] = keep
+    names = {i["file"] for i in keep}
+    for f in REELS.glob("*.mp4"):                      # posted or dropped: no longer needed
+        if f.name not in names:
+            f.unlink()
+
+
 def instagram(post, video, cfg, state):
-    """The video as an Instagram Reel. Instagram fetches it from the address of the same
-    video on the Facebook Page (posted just before); its direct upload, used only when
-    there is none, is refused to apps without Facebook Login for Business."""
+    """The video as an Instagram Reel. With publish.instagram.video_host "pages" it is
+    queued and fetched from the site on the next run (queue_reel, ig_flush); otherwise
+    Instagram fetches the Facebook video's address, or the direct upload is tried."""
     ig, tok = ig_account(cfg, state)
     if not ig or not video:
         return None
+    if cfg["publish"]["instagram"].get("video_host") == "pages":
+        return queue_reel(post, video, cfg, state)
     ver = cfg["publish"]["instagram"]["graph_version"]
     g = f"https://graph.facebook.com/{ver}"
     src = fb_video_source(post, cfg)

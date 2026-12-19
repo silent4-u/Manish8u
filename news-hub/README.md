@@ -171,10 +171,18 @@ You need a Facebook **Page**. For Instagram, you also need an Instagram
 4. Save these secrets: `FB_PAGE_ID` and `FB_PAGE_TOKEN` (the Page's own token
    from `me/accounts`, not the user token).
 
-**Instagram** posts the same as the Page: bulletins as Reels, and digests,
-breaking news and notices as photo posts. Instagram takes photos only by web
-address, so each photo is posted on the Page first and Instagram gets that
-photo's address. To turn it on:
+**Instagram** posts the same as the Page: the videos as Reels, and breaking
+news and notices as photo posts. Instagram takes media only by web address:
+- a photo is posted on the Page first, and Instagram gets that photo's address;
+- a video is put on News Bell's GitHub Pages site at the end of the run, and the
+  next run (about 15 minutes later) gives Instagram its address there.
+  Instagram refuses Reels fetched from Facebook's own copy (error 2207076) and
+  its direct upload, so **GitHub Pages must be on** for Instagram videos:
+  Settings, Pages, Build and deployment, Source: **GitHub Actions**. Pages then
+  serves only those videos, the TikTok login page and a plain front page; the
+  full website only when `site.website` is true.
+
+To turn Instagram on:
 - make the Instagram account a professional account (Instagram app: Settings,
   Account type and tools, Switch to professional account);
 - link it to the Page (the Page's Settings, Linked accounts, Instagram);

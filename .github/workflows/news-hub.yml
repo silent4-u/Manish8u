@@ -129,8 +129,11 @@ jobs:
           path: ${{ env.NEWS_DIR }}/data
           key: news-data-${{ github.run_id }}
 
-      # The website. Until Pages is turned on (Settings > Pages > Source: GitHub
-      # Actions) these steps are skipped with a warning; posting works without them.
+      # GitHub Pages: the videos waiting for Instagram (Instagram fetches each Reel
+      # from here on the next run), the TikTok login page, and the website when
+      # site.website is on. Until Pages is turned on (Settings > Pages > Source:
+      # GitHub Actions) these steps are skipped with a warning and Instagram gets no
+      # videos; everything else posts without them.
       - id: pages
         uses: actions/configure-pages@v5
         continue-on-error: true
@@ -138,7 +141,7 @@ jobs:
       - if: steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ${{ env.NEWS_DIR }}/site
+          path: ${{ env.NEWS_DIR }}/pages
 
       - id: deploy
         if: steps.pages.outcome == 'success'

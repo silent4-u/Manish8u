@@ -21,7 +21,11 @@ that are in the headline and teaser. Never add facts, numbers or names that are 
 - title_ne and summary_ne: the headline and your summary in natural news-style Nepali (Devanagari).
 - photo_en: 2 to 4 English words to search a stock-photo library for a generic picture of the \
 story's subject: a scene, place or object, such as "road accident ambulance", "flooded village", \
-"parliament building", "cricket stadium". Never a named or specific real person.
+"parliament building", "cricket stadium". Never a named or specific real person. Empty when \
+about_person is true.
+- about_person: true when the story is mainly about a specific person (a death, statement, \
+appointment, arrest, visit, win or speech of a named person); a stock photo would then wrongly \
+look like them, so none is used.
 
 Keep every id exactly as given."""
 
@@ -45,9 +49,10 @@ def schema(cfg):
             "title_ne": {"type": "string"},
             "summary_ne": {"type": "string"},
             "photo_en": {"type": "string"},
+            "about_person": {"type": "boolean"},
         },
         "required": ["id", "category", "region", "emergency", "title_en", "summary_en", "title_ne", "summary_ne",
-                     "photo_en"],
+                     "photo_en", "about_person"],
         "additionalProperties": False,
     }
     return {"type": "object", "properties": {"stories": {"type": "array", "items": story}},
@@ -104,7 +109,7 @@ def enrich(stories, cfg, log=print):
             r = results.get(s["id"])
             if r:
                 s["ai"] = {k: r[k] for k in ("category", "region", "emergency", "title_en", "summary_en", "title_ne",
-                                             "summary_ne", "photo_en")}
+                                             "summary_ne", "photo_en", "about_person")}
                 done += 1
     log(f"  Claude summarised {done} stories")
     return done

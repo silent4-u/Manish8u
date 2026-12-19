@@ -11,13 +11,15 @@ A notice from a government office's or party's own website (notices.py) gets a
 "सरकारी सूचना" or "पार्टी विज्ञप्ति" label and always names who issued it, with
 the notice's own text and, when its website has one, its own photo (credited):
 it is their statement, quoted as theirs. A story without a photo of its own gets a
-stock photo marked "प्रतीकात्मक तस्बिर" (symbolic photo), when photos.symbolic is on.
-News outlets' photos are never used.
+stock photo marked "प्रतीकात्मक तस्बिर" (symbolic photo), when photos.symbolic is on,
+but never a story about a person: a stranger's photo would look like them, so such a
+story has its own photo or none. News outlets' photos are never used.
 """
 
 import io
 import json
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -168,12 +170,35 @@ def photo(url, w, h):
     return ImageOps.fit(src, (w, h), centering=(0.5, 0.4))
 
 
-def symbolic(s, cfg):
+# Words in a headline that say it is about a person: a death, an office-holder, a statement.
+# Matched loosely on purpose: a story wrongly taken for one only goes without a stock photo.
+PERSON_WORDS_NE = ("निधन", "श्रद्धाञ्जलि", "अन्त्येष्टि", "दाहसंस्कार", "अन्तिम बिदाइ", "शोक बिदा", "मन्त्री",
+                   "राष्ट्रपति", "अध्यक्ष", "सभापति", "नेता", "सांसद", "मेयर", "सभामुख", "न्यायाधीश", "राजदूत", "गभर्नर",
+                   "सचिव", "प्रवक्ता", "कप्तान", "खेलाडी", "अभिनेता", "अभिनेत्री", "गायक", "गायिका", "कलाकार",
+                   "ले भने", "को भनाइ", "को आरोप", "पक्राउ", "भेटवार्ता")
+PERSON_WORDS_EN = re.compile(r"\b(dies|died|passes away|passed away|funeral|tribute|minister|president|"
+                             r"prime minister|pm|leader|chairman|chairperson|chair|mayor|mp|lawmaker|speaker|"
+                             r"justice|judge|ambassador|governor|secretary|spokesperson|captain|coach|actor|"
+                             r"actress|singer|says|said|arrested|meets)\b", re.I)
+
+
+def about_person(s):
+    """True when the story is about a person (Claude says so, or its headline does)."""
+    ai = s.get("ai") or {}
+    if ai.get("about_person"):
+        return True
+    ne = " ".join(t for t in (s.get("title"), ai.get("title_ne")) if t)
+    en = " ".join(t for t in (s.get("title"), ai.get("title_en")) if t)
+    return any(w in ne for w in PERSON_WORDS_NE) or bool(PERSON_WORDS_EN.search(en))
+
+
+def symbolic(s, cfg, w=W, h=PHOTO_H):
     """A stock photo of the story's subject from Pexels (free; needs PEXELS_API_KEY) and its
     credit, or (None, None). The keywords are Claude's (photo_en), else the section's.
-    Never for a party's statement, and never a photo used on a recent card."""
+    Never for a party's statement or a story about a person (a stranger's photo would look
+    like them), and never a photo used on a recent card."""
     p, key = cfg.get("photos", {}), os.environ.get("PEXELS_API_KEY")
-    if not p.get("symbolic") or not key or s.get("issuer") == "party":
+    if not p.get("symbolic") or not key or s.get("issuer") == "party" or about_person(s):
         return None, None
     queries = p.get("queries", {})
     query = ((s.get("ai") or {}).get("photo_en") or "").strip() or queries.get(
@@ -194,7 +219,7 @@ def symbolic(s, cfg):
     for ph in found:
         if ph.get("id") in used:
             continue
-        pic = photo((ph.get("src") or {}).get("large2x") or (ph.get("src") or {}).get("large"), W, PHOTO_H)
+        pic = photo((ph.get("src") or {}).get("large2x") or (ph.get("src") or {}).get("large"), w, h)
         if pic:
             used_file.parent.mkdir(parents=True, exist_ok=True)
             used_file.write_text(json.dumps(([ph.get("id")] + used)[:300]))
