@@ -621,8 +621,9 @@ def estimate_seconds(cfg, stories, narrate="ai", detail_chars=450, now=None):
 
 def cover_photo(cfg, stories):
     """The lead story's photo for the cover and its credit line: the story's own (an
-    office's or party's notice), else a stock photo marked symbolic (needs PEXELS_API_KEY),
-    else (None, None). Outlets' photos are never used: they are not ours to post."""
+    office's or party's notice), else a stock photo marked symbolic (needs PEXELS_API_KEY)
+    unless the story is about a person, else (None, None): then the cover has no photo.
+    Outlets' photos are never used: they are not ours to post."""
     if not stories or not cfg["video"].get("cover_photo", True):
         return None, None
     from . import cards                                  # cards draws with this module's helpers

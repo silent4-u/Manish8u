@@ -194,7 +194,8 @@ video:
   music: true
   cover_photo: true       # the cover (first frame, and the Facebook thumbnail) shows the lead story's photo:
                           # its own when an office or party published one, else a Pexels stock photo
-                          # marked "प्रतीकात्मक तस्बिर" (needs PEXELS_API_KEY); outlets' photos never
+                          # marked "प्रतीकात्मक तस्बिर" (needs PEXELS_API_KEY), but never for a story
+                          # about a person: then no photo. Outlets' photos never
   handles: "@newsbellnepal"   # shown on the closing card and the bottom bar
 
 ai:
