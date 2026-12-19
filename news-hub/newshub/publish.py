@@ -127,6 +127,33 @@ def video_seconds(path):
         return 0.0
 
 
+def fb_cover(video_id, video, tok, cfg):
+    """Best effort: the video's cover (its first frame, saved beside it as <name>-cover.jpg)
+    as its Facebook thumbnail; Facebook otherwise picks a frame from the middle. Returns a
+    note for the log. A cover that cannot be set never fails the post."""
+    cover = Path(video).with_name(Path(video).stem + "-cover.jpg")
+    if not cover.exists():
+        return ""
+    url = f"https://graph.facebook.com/{cfg['publish']['facebook']['graph_version']}/{video_id}/thumbnails"
+    why = ""
+    for attempt in (1, 2):                          # a video still being processed may refuse it at first
+        try:
+            with open(cover, "rb") as fh:
+                r = requests.post(url, timeout=T, data={"is_preferred": "true", "access_token": tok},
+                                  files={"source": ("cover.jpg", fh, "image/jpeg")})
+            if r.ok:
+                return ", cover set"
+            try:
+                why = f"HTTP {r.status_code}: {r.json().get('error', {}).get('message', '')[:120]}"
+            except ValueError:
+                why = f"HTTP {r.status_code}"
+        except requests.RequestException as e:
+            why = type(e).__name__
+        if attempt == 1:
+            time.sleep(20)
+    return f", cover not set ({why})"
+
+
 def facebook_video(post, video, cfg, state):
     """A video on the Facebook Page as an ordinary video post: for videos longer than a
     Reel. Sent in pieces (Facebook's chunked upload): a long video is too big for one
@@ -157,7 +184,7 @@ def facebook_video(post, video, cfg, state):
         "upload_phase": "finish", "upload_session_id": session, "title": post["title"][:250],
         "description": post["caption"], "access_token": tok})
     post["_fb_video_id"] = s["video_id"]            # its address is reused for Instagram
-    return f"Facebook video {s['video_id']}"
+    return f"Facebook video {s['video_id']}" + fb_cover(s["video_id"], video, tok, cfg)
 
 
 def facebook(post, video, cfg, state):
@@ -183,7 +210,7 @@ def facebook(post, video, cfg, state):
         "upload_phase": "finish", "video_id": start["video_id"], "video_state": "PUBLISHED",
         "description": post["caption"], "access_token": tok}), "Facebook reel publish")
     post["_fb_video_id"] = start["video_id"]        # its address is reused for Instagram
-    return f"Facebook reel {start['video_id']}"
+    return f"Facebook reel {start['video_id']}" + fb_cover(start["video_id"], video, tok, cfg)
 
 
 # ---- Instagram: Reels and photo posts --------------------------------------------------

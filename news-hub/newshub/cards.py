@@ -168,7 +168,7 @@ def photo(url, w, h):
     return ImageOps.fit(src, (w, h), centering=(0.5, 0.4))
 
 
-def symbolic(s, cfg):
+def symbolic(s, cfg, w=W, h=PHOTO_H):
     """A stock photo of the story's subject from Pexels (free; needs PEXELS_API_KEY) and its
     credit, or (None, None). The keywords are Claude's (photo_en), else the section's.
     Never for a party's statement, and never a photo used on a recent card."""
@@ -194,7 +194,7 @@ def symbolic(s, cfg):
     for ph in found:
         if ph.get("id") in used:
             continue
-        pic = photo((ph.get("src") or {}).get("large2x") or (ph.get("src") or {}).get("large"), W, PHOTO_H)
+        pic = photo((ph.get("src") or {}).get("large2x") or (ph.get("src") or {}).get("large"), w, h)
         if pic:
             used_file.parent.mkdir(parents=True, exist_ok=True)
             used_file.write_text(json.dumps(([ph.get("id")] + used)[:300]))

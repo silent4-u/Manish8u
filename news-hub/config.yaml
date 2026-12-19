@@ -192,6 +192,9 @@ video:
       en: en-US-AndrewNeural
       ne: ne-NP-SagarNeural     # or ne-NP-HemkalaNeural (female)
   music: true
+  cover_photo: true       # the cover (first frame, and the Facebook thumbnail) shows the lead story's photo:
+                          # its own when an office or party published one, else a Pexels stock photo
+                          # marked "प्रतीकात्मक तस्बिर" (needs PEXELS_API_KEY); outlets' photos never
   handles: "@newsbellnepal"   # shown on the closing card and the bottom bar
 
 ai:

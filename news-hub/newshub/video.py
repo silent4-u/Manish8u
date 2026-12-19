@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import nepali_datetime
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from . import outlet_summaries, show_sources, website
 from .site import bs_label
@@ -334,24 +334,102 @@ class Renderer:
             ty += int(size * 1.3)
         return True
 
-    def intro_layer(self):
-        img = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        site = self.cfg["site"]
-        cy = self.H * 0.42
-        put(d, (self.W / 2, cy), site["name_ne"], int(self.W * 0.12), True, anchor="mm")
-        put(d, (self.W / 2, cy + self.W * 0.11), site["name"].upper(), int(self.W * 0.06), True,
-            fill=(220, 228, 240), anchor="mm")
-        if self.kind == "alert":
-            sub = self.label("BREAKING NEWS ALERT", "ताजा खबर: आपतकालीन सूचना")
+    def intro_layer(self, total=None, pic=None, credit=None):
+        """The opening, which is also the video's cover (Facebook and Instagram show it
+        before anyone presses play): the lead story's photo when there is one, a red
+        banner, a badge with how many stories, and the lead headline in big yellow
+        outlined letters. Eye-catching but true: the headline is the story's own, and a
+        stock photo says it is symbolic."""
+        L, W, H = self.L, self.W, self.H
+        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img, "RGBA")
+        site, n, x = self.cfg["site"], len(self.stories), L["x"]
+        vertical = H > W
+        d.rectangle([0, 0, W, H], fill=(4, 8, 22, 185))                    # the moving background, dimmed
+        digits = str.maketrans("0123456789", "०१२३४५६७८९") if self.ne else str.maketrans("", "")
+        h = self.now.hour
+        part = self.label("MORNING" if h < 11 else "AFTERNOON" if h < 16 else "EVENING" if h < 20 else "NIGHT",
+                          "बिहान" if h < 11 else "दिउँसो" if h < 16 else "साँझ" if h < 20 else "राति")
+        banner = (self.label("BREAKING NEWS", "ताजा खबर") if self.kind == "alert" else
+                  self.label(f"{part} NEWS IN FULL", f"{part}का विस्तृत समाचार") if self.kind == "bulletin" else
+                  self.label(f"{part} TOP STORIES", f"{part}का मुख्य समाचार"))
+        bh = int(min(W, H) * 0.15)
+        text_w = W - 2 * x                                                   # the text column
+        if pic is not None:                                                  # the photo: a band, or the right side
+            if vertical:
+                box = (0, L["top"], W, L["top"] + int(W * 0.62))
+                b_top = box[3] - int(bh * 0.4)
+            else:
+                box = (int(W * 0.56), L["top"], W, L["ticker"])
+                b_top = L["top"] + int(H * 0.06)
+                text_w = box[0] - 2 * x
+            img.paste(ImageOps.fit(pic, (box[2] - box[0], box[3] - box[1]), centering=(0.5, 0.4)), box[:2])
+            if credit:
+                cs = int(min(W, H) * 0.026)
+                cw = width(d, credit, cs, True) + 28
+                d.rounded_rectangle([box[0] + x // 2, box[1] + 18, box[0] + x // 2 + cw, box[1] + 18 + cs * 1.7], 10,
+                                    fill=(0, 0, 0, 170))
+                put(d, (box[0] + x // 2 + 14, box[1] + 18 + cs * 0.85), credit, cs, True, anchor="lm")
         else:
-            sub = self.label(f"NEWS BULLETIN · {self.now:%I:%M %p}", f"समाचार बुलेटिन · {self.now:%H:%M}")
-        sw = width(d, sub, int(self.W * 0.04), True) + 60
-        y = cy + self.W * 0.2
-        d.rectangle([self.W / 2 - sw / 2, y - 40, self.W / 2 + sw / 2, y + 40], fill=RED)
-        put(d, (self.W / 2, y), sub, int(self.W * 0.04), True, anchor="mm")
-        date = f"{self.now:%d %B %Y}   ·   {bs_label(nepali_datetime.date.from_datetime_date(self.now.date()))}"
-        put(d, (self.W / 2, y + 90), date, int(self.W * 0.03), fill=(200, 210, 230), anchor="mm")
+            b_top = L["top"] + int(H * (0.06 if vertical else 0.07))
+        b_bot = b_top + bh
+        d.rectangle([0, b_top, W, b_bot], fill=RED)                          # the red banner
+        d.rectangle([0, b_bot, W, b_bot + 10], fill=GOLD)
+        # the badge: how many stories, on the banner's right end
+        r = int(min(W, H) * 0.1)
+        R = r + 8
+        badge = self.kind != "alert" and n > 1
+        cx, cy = W - x - R, b_bot
+        room_w = (cx - R - 24 - x) if badge else W - 2 * x
+        bs = int(bh * 0.56)
+        while bs > 30 and width(d, banner, bs, True) > room_w:
+            bs -= 2
+        put(d, (x, b_top + bh // 2), banner, bs, True, anchor="lm")
+        if badge:
+            d.ellipse([cx - R, cy - R, cx + R, cy + R], fill=WHITE)
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=RED)
+            put(d, (cx, cy - r * 0.16), str(n).translate(digits), int(r * 0.92), True, anchor="mm")
+            put(d, (cx, cy + r * 0.55), self.label("STORIES", "समाचार"), int(r * 0.3), True, anchor="mm")
+        # under the banner: about how long (the full bulletin), and the date
+        y = b_bot + 10 + int(bh * 0.25)
+        ds = int(min(W, H) * 0.034)
+        dx = x
+        if total and self.kind == "bulletin":
+            mins = str(max(1, round(total / 60))).translate(digits)
+            pill = self.label(f"▶ {mins} MIN", f"{mins} मिनेट")
+            pw = width(d, pill, ds, True) + 36
+            d.rounded_rectangle([dx, y, dx + pw, y + ds * 1.6], 14, fill=GOLD)
+            put(d, (dx + pw / 2, y + ds * 0.8), pill, ds, True, fill=(10, 10, 10), anchor="mm")
+            dx += pw + 20
+        bs_date = bs_label(nepali_datetime.date.from_datetime_date(self.now.date()))
+        put(d, (dx, y + ds * 0.8), self.label(f"{self.now:%d %B %Y}", bs_date), ds, True, fill=(230, 236, 246),
+            anchor="lm")
+        # the lead headline: big, yellow, outlined, in the room left
+        top_y = max(y + int(ds * 1.6) + int(bh * 0.3), (cy + R + 24) if badge else 0)
+        pill_h = int(min(W, H) * 0.085)
+        fy = L["ticker"] - int(H * 0.025) - pill_h
+        room = fy - int(H * 0.02) - top_y
+        lead = clean_text(self.txt(self.stories[0], "title")) if self.stories else ""
+        size = int(min(W, H) * 0.105)
+        while True:
+            lines = wrap(d, lead, size, True, text_w)
+            if (len(lines) <= 5 and len(lines) * size * 1.28 <= room) or size <= 40:
+                break
+            size -= 3
+        lines = lines[:5]
+        hy = top_y + max(0, (room - len(lines) * size * 1.28) / 2)
+        o = max(3, size // 22)
+        for line in lines:
+            for dx2, dy2 in ((-o, 0), (o, 0), (0, -o), (0, o), (-o, -o), (o, o), (-o, o), (o, -o), (o + 2, o + 3)):
+                put(d, (x + dx2, hy + dy2), line, size, True, fill=(0, 0, 0))
+            put(d, (x, hy), line, size, True, fill=GOLD)
+            hy += size * 1.28
+        # the foot: whose video it is
+        name = f"{site['name_ne']} · {site['name'].upper()}"
+        ns = int(pill_h * 0.55)
+        nw = width(d, name, ns, True) + 56
+        d.rounded_rectangle([x, fy, x + nw, fy + pill_h], 18, fill=RED)
+        put(d, (x + 28, fy + pill_h // 2), name, ns, True, anchor="lm")
         return img
 
     def outro_layer(self):
@@ -385,12 +463,8 @@ class Renderer:
             d.polygon([(sx, H * (0.25 + 0.2 * i)), (sx + 220, H * (0.25 + 0.2 * i)),
                        (sx + 120, H * (0.25 + 0.2 * i) + 6), (sx - 100, H * (0.25 + 0.2 * i) + 6)], fill=(90, 150, 255, 40))
         u = t - seg["start"]
-        if seg["type"] == "intro":
-            a = ease(u / 0.6)
-            layer = seg["layer"]
-            f.alpha_composite(fade(layer, a))
-            bar = ease((u - 0.2) / 0.5) * W
-            d.rectangle([0, H * 0.42 - self.W * 0.09, bar, H * 0.42 - self.W * 0.085], fill=RED)
+        if seg["type"] == "intro":                          # the cover: whole from the first frame
+            f.alpha_composite(seg["layer"])
         elif seg["type"] == "outro":
             f.alpha_composite(fade(seg["layer"], ease(u / 0.5)))
         else:
@@ -545,6 +619,23 @@ def estimate_seconds(cfg, stories, narrate="ai", detail_chars=450, now=None):
             + max(3.5, talk(outro_t) + 1.3))
 
 
+def cover_photo(cfg, stories):
+    """The lead story's photo for the cover and its credit line: the story's own (an
+    office's or party's notice), else a stock photo marked symbolic (needs PEXELS_API_KEY),
+    else (None, None). Outlets' photos are never used: they are not ours to post."""
+    if not stories or not cfg["video"].get("cover_photo", True):
+        return None, None
+    from . import cards                                  # cards draws with this module's helpers
+    s, ne = stories[0], cfg["video"]["language"] == "ne"
+    pic = cards.photo(s.get("image"), 1920, 1080)
+    if pic:
+        return pic, ("तस्बिर: " if ne else "Photo: ") + s["source"]
+    pic, credit = cards.symbolic(s, cfg, 1920, 1080)
+    if pic and not ne:
+        credit = credit.replace(cards.SYMBOLIC, "Symbolic photo")
+    return pic, credit
+
+
 def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", detail_chars=450, crf=None):
     """Render the video(s) for a bulletin, a digest or an alert. Returns {format: path}."""
     out_dir = Path(out_dir)
@@ -590,10 +681,11 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", det
             pcm = (track * 32767).astype(np.int16)
             w.writeframes(np.repeat(pcm[:, None], 2, axis=1).tobytes())
 
+        pic, credit = cover_photo(cfg, stories)
         for fmt in cfg["video"]["formats"]:
             r = Renderer(cfg, fmt, kind, stories, now, sources)
             segs, start = [], 0.0
-            segs.append({"type": "intro", "start": 0, "dur": durs[0], "layer": r.intro_layer()})
+            segs.append({"type": "intro", "start": 0, "dur": durs[0], "layer": r.intro_layer(total, pic, credit)})
             start = durs[0]
             for i, (s, dur) in enumerate(zip(stories, durs[1:-1]), 1):
                 segs.append({"type": "story", "start": start, "dur": dur, "story": s, "wipe_in": True,
@@ -612,6 +704,8 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", det
                 t = k / r.fps
                 seg = next(sg for sg in reversed(segs) if t >= sg["start"])
                 img = r.frame(t, seg, segs)
+                if k == 0:                                   # the cover, for platforms that take one
+                    img.convert("RGB").save(out.with_name(out.stem + "-cover.jpg"), quality=90)
                 if abs(t - poster_t) < 0.5 / r.fps:
                     img.save(out.with_suffix(".jpg"), quality=88)
                 proc.stdin.write(img.tobytes())
