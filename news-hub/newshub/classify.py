@@ -36,6 +36,13 @@ def categorize(it, cfg):
     return best
 
 
+def famous(it, cfg):
+    """Whether the story names a well-known person from config's famous list."""
+    ai = it.get("ai") or {}
+    text = norm(" ".join(t for t in (it.get("title"), ai.get("title_ne"), ai.get("title_en")) if t))
+    return any(has_word(text, w) for w in cfg.get("famous", []))
+
+
 def region(it, cfg):
     """Nepal or world. A story naming a Nepali place is Nepal news, wherever it was
     published. A story from a Nepali outlet is too, unless it names another country
@@ -46,7 +53,7 @@ def region(it, cfg):
     text = norm(it["title"] + " " + it["summary"])
     if any(has_word(text, w) for w in cfg["nepal_words"]):
         return "nepal"
-    if feed == "nepal" and not any(has_word(text, w) for w in cfg.get("foreign_words", [])):
+    if feed == "nepal" and not any(has_word(text, w) for w in cfg.get("foreign_words", []) + cfg.get("famous", [])):
         return "nepal"
     return "world"
 

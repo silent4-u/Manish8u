@@ -77,6 +77,17 @@ foreign_words: [india, china, pakistan, bangladesh, sri lanka, bhutan, afghanist
                 बेलायत, फ्रान्स, जर्मनी, स्पेन, इटाली, अमेरिका, क्यानडा, अष्ट्रेलिया, ब्राजिल, मेक्सिको, पेरु, अफ्रिका,
                 म्यानमार, थाइल्यान्ड, मलेसिया, फिलिपिन्स, भियतनाम]
 
+# Well-known people worldwide: a story naming one (what they said or did, as two outlets
+# report it) is world news and is moved up in the digests and bulletins (at most two a
+# post), since people follow them. English names match whole words; Nepali spellings
+# match inside words (suffixes attach), so give forms that can't be part of another word.
+famous: [elon musk, musk, एलन मस्क, मस्कले, मस्कको, मस्कका, donald trump, trump, ट्रम्प,
+         narendra modi, modi, मोदी, xi jinping, सी जिनपिङ, putin, पुटिन, zelensky, जेलेन्स्की,
+         netanyahu, नेतन्याहु, bill gates, बिल गेट्स, zuckerberg, जुकरबर्ग, jeff bezos, बेजोस,
+         sam altman, अल्टम्यान, cristiano ronaldo, ronaldo, रोनाल्डो, lionel messi, messi, मेस्सी,
+         taylor swift, टेलर स्विफ्ट, pope francis, pope leo, पोप, dalai lama, दलाई लामा,
+         shah rukh khan, शाहरुख, virat kohli, विराट कोहली]
+
 # The full news videos: 5 to 8 minutes, each story's headline and detail read in full.
 # On Facebook they are ordinary videos (Reels are at most 90 s), on Instagram Reels.
 bulletins:
@@ -84,7 +95,7 @@ bulletins:
   window_minutes: 60      # the first run up to this long after a time makes that bulletin
                           # (GitHub's scheduled runs are often 5-30 minutes late)
   stories: 15             # candidates: each bulletin gathers today's news since the last one (no story twice)
-  nepal_stories: 11       # how many of them are from Nepal
+  nepal_stories: 10       # how many of them are from Nepal (the rest world news, well-known people first)
   min_stories: 3          # only today's news (Nepal time) is used; with fewer stories than this, no bulletin
   language_only: true     # only stories in the video's language (Nepali, for now)
   narrate: full           # full: each story's detail read aloud; ai: Claude's summary only; titles: headlines only
