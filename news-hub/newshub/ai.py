@@ -16,7 +16,9 @@ the public to act now: a strong earthquake, flood, landslide, avalanche, large f
 mass-casualty accident, evacuation, curfew. False for analysis, anniversaries, politics, court \
 cases, sport, and minor or old incidents.
 - summary_en: one or two plain sentences, at most 35 words, in your own words, using only facts \
-that are in the headline and teaser. Never add facts, numbers or names that are not there.
+that are in the headline and teaser. Never add facts, numbers or names that are not there. When \
+the story is what someone said, keep it as their reported words ("Musk said ...", "मस्कले ... \
+भनेका छन्"), as the report gives them: never sharpen, shorten into a new quote or invent one.
 - title_en: the headline in plain English (keep it as it is if it is already good English).
 - title_ne and summary_ne: the headline and your summary in natural news-style Nepali (Devanagari).
 - photo_en: 2 to 4 English words to search a stock-photo library for a generic picture of the \

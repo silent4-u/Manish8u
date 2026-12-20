@@ -18,7 +18,7 @@ import nepali_datetime
 from . import DATA, PAGES, SITE, load_config, outlet_summaries, show_sources, website
 from . import ai, notices, publish, samples, site, store
 from .site import bs_label
-from .classify import find_emergencies, rank, same_event, sort_story, today, verified
+from .classify import famous, find_emergencies, rank, same_event, sort_story, today, verified
 from .collect import collect, merge
 
 HASHTAGS = ["#Nepal", "#NepalNews", "#News", "#WorldNews", "#NewsBell"]
@@ -250,6 +250,21 @@ def digest_post(leads, cfg, lang, now):
     return {"title": title, "caption": "\n".join(lines), "link": "", "tags": [t.lstrip("#") for t in HASHTAGS]}
 
 
+def mix(items, cfg, key=lambda x: x):
+    """A post's order: up to two stories about well-known people first, then Nepal news
+    with a world story after every two, so world news makes it into the short videos too
+    (they hold only the first few)."""
+    fam = [x for x in items if famous(key(x), cfg)][:2]
+    rest = [x for x in items if not any(x is f for f in fam)]
+    nepal = [x for x in rest if key(x)["region"] == "nepal"]
+    world = [x for x in rest if key(x)["region"] != "nepal"]
+    out = list(fam)
+    while nepal or world:
+        out += nepal[:2] + world[:1]
+        nepal, world = nepal[2:], world[1:]
+    return out
+
+
 def digest_step(clusters, cfg, state, now, dry_run, quiet):
     """Several newly confirmed stories in one post, at most every digest.every_minutes:
     from min_stories to max_stories stories, Nepal first, the newest first. With
@@ -269,7 +284,8 @@ def digest_step(clusters, cfg, state, now, dry_run, quiet):
             print(f"  digest: {len(clusters)} new stories waiting; the next digest from {nxt:%H:%M}")
             return
     lang = c["language"]
-    picks = [(lead, cl) for cl in clusters for lead in [card_lead(cl, cfg, lang, True)[0]] if lead]
+    picks = mix([(lead, cl) for cl in clusters for lead in [card_lead(cl, cfg, lang, True)[0]] if lead], cfg,
+                key=lambda p: p[0])
     if len(picks) < g["min_stories"]:
         print(f"  digest: {len(picks)} new stories so far, waiting for {g['min_stories']}")
         return
@@ -384,6 +400,7 @@ def pick_bulletin(items, cfg, used=()):
                 picked.append(s)
 
     take(rank(pool, "nepal"), b["nepal_stories"])
+    take([s for s in rank(pool, "world") if famous(s, cfg)][:2], b["stories"])   # well-known people first
     take(rank(pool, "world"), b["stories"])
     take(rank(pool), b["stories"])                  # too few world stories: more from Nepal
     return picked
