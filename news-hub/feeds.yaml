@@ -17,6 +17,22 @@ feeds:
   - {name: अनलाइनखबर, url: "https://www.onlinekhabar.com/feed", region: nepal, lang: ne}
   - {name: रातोपाटी, url: "https://ratopati.com/feed", region: nepal, lang: ne}
   - {name: बीबीसी नेपाली, url: "https://feeds.bbci.co.uk/nepali/rss.xml", region: nepal, lang: ne}
+  # More Nepali outlets, so that more of the day's stories find their second source (a
+  # story is posted only once two outlets carry it, and a Nepali story can only be
+  # matched with another Nepali one). Added unchecked: the run log shows "ok" or "ERR"
+  # for each; remove the ones that fail or report 0 stories.
+  - {name: कान्तिपुर, url: "https://ekantipur.com/rss", region: nepal, lang: ne}
+  - {name: सेतोपाटी, url: "https://www.setopati.com/feed", region: nepal, lang: ne}
+  - {name: नागरिक, url: "https://nagariknews.nagariknetwork.com/feed", region: nepal, lang: ne}
+  - {name: अन्नपूर्ण पोस्ट, url: "https://annapurnapost.com/rss", region: nepal, lang: ne}
+  - {name: गोरखापत्र, url: "https://gorkhapatraonline.com/rss", region: nepal, lang: ne}
+  - {name: हिमालखबर, url: "https://www.himalkhabar.com/feed", region: nepal, lang: ne}
+  - {name: उज्यालो, url: "https://ujyaaloonline.com/feed", region: nepal, lang: ne}
+  - {name: नेपाल प्रेस, url: "https://www.nepalpress.com/feed/", region: nepal, lang: ne}
+  - {name: खबरहब, url: "https://khabarhub.com/feed/", region: nepal, lang: ne}
+  - {name: बाह्रखरी, url: "https://baahrakhari.com/feed", region: nepal, lang: ne}
+  - {name: लोकान्तर, url: "https://lokaantar.com/feed", region: nepal, lang: ne}
+  - {name: देशसञ्चार, url: "https://deshsanchar.com/feed/", region: nepal, lang: ne}
   # World
   - {name: BBC News, url: "https://feeds.bbci.co.uk/news/world/rss.xml", region: world, lang: en}
   - {name: Al Jazeera, url: "https://www.aljazeera.com/xml/rss/all.xml", region: world, lang: en}
