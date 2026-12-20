@@ -127,6 +127,19 @@ def video_seconds(path):
         return 0.0
 
 
+FB_TITLE_BYTES = 180     # Facebook takes a video's title as its file name: at most 255 bytes, and
+                         # a Nepali letter is 3 bytes (95 letters failed with "filename is too long")
+
+
+def fb_title(title, limit=FB_TITLE_BYTES):
+    """The title cut to fit Facebook's limit in bytes, at a word when one is near."""
+    if len(title.encode("utf-8")) <= limit:
+        return title
+    cut = title.encode("utf-8")[:limit].decode("utf-8", "ignore")
+    word = cut.rsplit(" ", 1)[0]
+    return (word if len(word) >= len(cut) * 0.6 else cut).rstrip(" ,:;|-–") + "…"
+
+
 def fb_cover(video_id, video, tok, cfg):
     """Best effort: the video's cover (its first frame, saved beside it as <name>-cover.jpg)
     as its Facebook thumbnail; Facebook otherwise picks a frame from the middle. Returns a
@@ -181,7 +194,7 @@ def facebook_video(post, video, cfg, state):
             t = raise_for(r, f"Facebook video piece at {start}").json()
             start, end = int(t["start_offset"]), int(t["end_offset"])
     meta("POST", url, "Facebook video finish", data={
-        "upload_phase": "finish", "upload_session_id": session, "title": post["title"][:250],
+        "upload_phase": "finish", "upload_session_id": session, "title": fb_title(post["title"]),
         "description": post["caption"], "access_token": tok})
     post["_fb_video_id"] = s["video_id"]            # its address is reused for Instagram
     return f"Facebook video {s['video_id']}" + fb_cover(s["video_id"], video, tok, cfg)
