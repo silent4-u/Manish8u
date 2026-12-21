@@ -124,10 +124,11 @@ cards:
 digest:
   enabled: true
   format: video           # video: a short video reading the headlines (a Reel); photo: one photo listing them
-  video_max_seconds: 85   # fewer stories when the headlines would take longer
+  video_max_seconds: 45   # fewer stories when the headlines would take longer: short Reels are watched
+                          # to the end and shown to more people (32-41 s did far better than 75-82 s)
   every_minutes: 120      # at most one digest this often
   min_stories: 3          # wait until at least this many new stories
-  max_stories: 10
+  max_stories: 4          # the rest wait for the next digest
   max_per_day: 8
   detail_chars: 350       # each story's detail in the post's text, ending at a full sentence
 
