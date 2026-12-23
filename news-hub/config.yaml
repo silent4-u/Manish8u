@@ -124,10 +124,11 @@ cards:
 digest:
   enabled: true
   format: video           # video: a short video reading the headlines (a Reel); photo: one photo listing them
-  video_max_seconds: 85   # fewer stories when the headlines would take longer
+  video_max_seconds: 45   # fewer stories when the headlines would take longer: short Reels are watched
+                          # to the end and shown to more people (32-41 s did far better than 75-82 s)
   every_minutes: 120      # at most one digest this often
   min_stories: 3          # wait until at least this many new stories
-  max_stories: 10
+  max_stories: 4          # the rest wait for the next digest
   max_per_day: 8
   detail_chars: 350       # each story's detail in the post's text, ending at a full sentence
 
@@ -182,6 +183,15 @@ emergency:
           plane crash, bus accident, collapse, evacuation, state of emergency, curfew, glacial lake, outburst,
           भूकम्प, सुनामी, बाढी, पहिरो, हिमपहिरो, विस्फोट, बस दुर्घटना, विमान दुर्घटना, हवाई दुर्घटना, कर्फ्यु,
           संकटकाल, हिमताल]     # not plain दुर्घटना: everyday road accidents go out as ordinary cards
+  # A headline with one of these is about an event's aftermath (relief, rebuilding, insurance,
+  # risk, a meeting), not a new one: never breaking news, even with a word above. Without
+  # this, a week of flood follow-ups went out as "ताजा खबर" cards (22 Dec: about ten).
+  not_words: [पीडित, प्रभावित, पुनर्स्थापना, पुनःस्थापना, पुनर्निर्माण, पुनर्वास, राहत, बीमा, अनुदान, क्षतिपूर्ति,
+              दाबी, प्रस्ताव, संकल्प, जोखिम, विश्लेषक, अलपत्र, अझै, सम्झना, वार्षिकी, स्मृति, बैठक, छलफल,
+              निर्देशन, माग, नेप्से, सेयर, बजेट, अर्थ समाचार, victims, relief, rebuild, reconstruction, insurance,
+              anniversary, risk, warns, aid, compensation, recovery, survivors]
+  max_per_day: 3          # breaking posts a day found by words (USGS and GDACS alerts aren't limited);
+                          # the rest go into the next digest. Many "breaking" photos a day lower the reach.
   usgs_nepal_magnitude: 4.0    # quakes in or near Nepal at least this strong
   usgs_world_magnitude: 6.5    # quakes anywhere at least this strong
   gdacs_levels: [Red, Orange]

@@ -163,10 +163,20 @@ def card_post(s, cluster, cfg, lang):
             "tags": ["NewsBell", "NepalNews", "Nepal"]}
 
 
+def breaking_left(cfg, state):
+    """Whether today's limit of breaking posts found by words is not yet reached."""
+    today = datetime.now(ZoneInfo(cfg["site"]["timezone"])).strftime("%Y-%m-%d")
+    done = sum(1 for t in state["breaking_times"] if t.startswith(today))
+    return done < cfg["emergency"].get("max_per_day", 3)
+
+
 def breaking_post(g, cfg, state, dry_run, auto):
     """Breaking news as an immediate post with a news card (no video). Returns False
     (try again next run) when there is no report in the card language yet and cards are
     language-only, or when the post failed everywhere."""
+    if not g["official"] and not breaking_left(cfg, state):
+        print(f"  breaking: today's limit reached, left for the digest: {g['lead']['title'][:80]}")
+        return True                                     # not posted as breaking; the digest can take it
     lang = cfg.get("cards", {}).get("language", cfg["video"]["language"])
     lcfg = dict(cfg, video=dict(cfg["video"], language=lang))
     ones = [s for s in g["stories"] if not s.get("official") and readable(s, lcfg)]
@@ -183,6 +193,8 @@ def breaking_post(g, cfg, state, dry_run, auto):
         if publish.failed(publish.publish_card(post, img, cfg, state, dry_run=dry_run)):
             print("  not posted anywhere: tried again next run")
             return False
+        if not g["official"]:
+            state["breaking_times"].append(datetime.now(ZoneInfo(cfg["site"]["timezone"])).isoformat())
     else:
         publish.review(post, {}, cfg, state, dry_run=dry_run)
     state["carded"] += [s["id"] for s in g["stories"]]
@@ -334,7 +346,7 @@ def cards_step(items, cfg, state, now, dry_run):
     for cl in clusters:
         if any(s["id"] in state["carded"] for s in cl["stories"]):
             continue
-        breaking = any(s.get("signal") for s in cl["stories"])
+        breaking = any(s.get("signal") for s in cl["stories"]) and breaking_left(cfg, state)
         if digest_on and not breaking:
             pending.append(cl)                          # for the next digest
             continue
@@ -351,6 +363,8 @@ def cards_step(items, cfg, state, now, dry_run):
             return                                  # the platform is down or refusing: no more posts this run
         state["carded"] += [s["id"] for s in cl["stories"]]
         state["card_times"].append(now.isoformat())
+        if breaking:
+            state["breaking_times"].append(now.isoformat())
         done_today.append(now.isoformat())
         posted += 1
         if posted >= c["per_run"]:
