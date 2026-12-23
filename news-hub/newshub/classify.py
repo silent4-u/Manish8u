@@ -72,7 +72,7 @@ def emergency_signal(it, cfg):
         return None
     title = norm(it["title"])
     hits = [w for w in e["words"] if has_word(title, w)]
-    if hits:
+    if hits and not any(has_word(title, w) for w in e.get("not_words", [])):   # not an aftermath story
         return "words: " + ", ".join(hits[:3])
     if it.get("ai", {}).get("emergency"):
         return "Claude judged it an emergency"
