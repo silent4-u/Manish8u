@@ -1,4 +1,4 @@
-# usage: moon.py IN OUT [orange]  -- remove the wires, then regrade
+# usage: moon.py IN OUT [orange] [natural]  -- remove the wires, then regrade
 import sys,cv2,numpy as np
 a=cv2.imread(sys.argv[1]).astype(np.float32)/255
 H,W=a.shape[:2]; s=W/924
@@ -39,7 +39,20 @@ good=np.where(cnt>50)[0]
 prof=np.stack([np.interp(np.arange(n),good,prof[good,i]) for i in range(3)],-1).astype(np.float32)
 prof=np.stack([np.convolve(np.pad(prof[:,i],12,'edge'),np.hanning(27)[1:-1]/np.hanning(27).sum(),'valid') for i in range(3)],-1)
 ring=np.stack([np.interp(d/4,np.arange(n)+.5,prof[:,i]) for i in range(3)],-1).astype(np.float32)
-sky=.93*ring+.07*G(sky,60*s)
+NAT='natural' in sys.argv[3:]
+if NAT:
+    # real haze: how the photo's own sky differs from an even ring, minus the horizontal steps at the wires
+    fine=nb(9*s)*w+nb(45*s)*(1-w); q=np.log((G(fine,5*s).mean(2)+.012)/(ring.mean(2)+.012))
+    away=(d>R+25*s)
+    row=np.array([np.median(q[j][away[j]]) for j in range(H)]); q=q-cv2.GaussianBlur(row[:,None].astype(np.float32),(0,0),5*s,borderType=cv2.BORDER_REPLICATE)
+    q=q*np.clip((d-R)/(70*s),0,1); q=np.clip(G(q.astype(np.float32),4*s),-.6,.6)
+    # light through haze: bright close to the disc, falling quickly, then a long dim tail
+    u=np.clip(d-R,0,None)/s
+    L=.30*(1+u/42)**-1.75+.030*np.exp(-u/330)
+    mix=np.exp(-u/60)[...,None]; col=mix*np.array([.50,.80,1.22])+(1-mix)*np.array([.52,.70,1.30])
+    far=np.clip(u/520,0,1)[...,None]; col=col*(1-far)+far*np.array([1.05,.85,1.05])
+    sky=(L*np.exp(1.25*q))[...,None]*col+np.array([.030,.021,.022])
+else: sky=.93*ring+.07*G(sky,60*s)
 # --- moon: fill the wire band from the surface above and below
 u8=(a*255).astype(np.uint8)
 x0,y0,x1,y1=[int(v) for v in (cx-R-20,cy-R-20,cx+R+20,cy+R+20)]
@@ -69,8 +82,8 @@ moon=np.stack([np.interp(t,stops,ramp[:,i]) for i in range(3)],-1).astype(np.flo
 rr=np.clip(d[y0:y1,x0:x1]/R,0,1); moon*=(.80+.20*np.sqrt(1-rr**2))[...,None]
 # --- grade the sky: deeper, blue-black shadows, smooth amber halo
 l=sky.mean(2,keepdims=True)
-sky=sky**1.12; sky=sky*np.array([.92,.93,1.0])+np.clip(1-l*5,0,1)*np.array([.020,.006,-.012])
-halo=np.exp(-np.clip(d-R,0,None)/(26*s))*.16+np.exp(-np.clip(d-R,0,None)/(110*s))*.07
+if not NAT: sky=sky**1.12; sky=sky*np.array([.92,.93,1.0])+np.clip(1-l*5,0,1)*np.array([.020,.006,-.012])
+halo=0*d if NAT else np.exp(-np.clip(d-R,0,None)/(26*s))*.16+np.exp(-np.clip(d-R,0,None)/(110*s))*.07
 sky=1-(1-np.clip(sky,0,1))*(1-halo[...,None]*np.array([.30,.62,1.0]))
 v=1-.35*np.clip(np.hypot((xx-cx)/(W*.9),(yy-cy)/(H*.62))-.35,0,None)**1.5
 sky*=v[...,None]
