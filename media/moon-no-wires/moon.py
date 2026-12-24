@@ -1,4 +1,4 @@
-# usage: moon.py IN OUT  -- remove the wires, then regrade
+# usage: moon.py IN OUT [orange]  -- remove the wires, then regrade
 import sys,cv2,numpy as np
 a=cv2.imread(sys.argv[1]).astype(np.float32)/255
 H,W=a.shape[:2]; s=W/924
@@ -64,6 +64,7 @@ inn=d[y0:y1,x0:x1]<R-4
 lo,hi=np.percentile(det[inn],[1,99]); t=np.clip((det-lo)/(hi-lo),0,1)
 t=G(t,1.8); t=np.clip(t+.45*(t-G(t,4))+.15*(t-G(t,16)),0,1)
 stops=[0,.35,.7,1]; ramp=np.array([[.31,.55,.82],[.42,.67,.92],[.57,.80,.97],[.76,.92,1.0]])  # BGR
+if 'orange' in sys.argv[3:]: ramp=np.array([[.07,.30,.74],[.12,.42,.88],[.20,.56,.97],[.38,.74,1.0]])
 moon=np.stack([np.interp(t,stops,ramp[:,i]) for i in range(3)],-1).astype(np.float32)
 rr=np.clip(d[y0:y1,x0:x1]/R,0,1); moon*=(.80+.20*np.sqrt(1-rr**2))[...,None]
 # --- grade the sky: deeper, blue-black shadows, smooth amber halo
