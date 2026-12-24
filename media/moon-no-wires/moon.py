@@ -1,4 +1,4 @@
-# usage: moon.py IN OUT [orange] [natural]  -- remove the wires, then regrade
+# usage: moon.py IN OUT [orange] [natural|original]  -- remove the wires, then regrade
 import sys,cv2,numpy as np
 a=cv2.imread(sys.argv[1]).astype(np.float32)/255
 H,W=a.shape[:2]; s=W/924
@@ -39,8 +39,23 @@ good=np.where(cnt>50)[0]
 prof=np.stack([np.interp(np.arange(n),good,prof[good,i]) for i in range(3)],-1).astype(np.float32)
 prof=np.stack([np.convolve(np.pad(prof[:,i],12,'edge'),np.hanning(27)[1:-1]/np.hanning(27).sum(),'valid') for i in range(3)],-1)
 ring=np.stack([np.interp(d/4,np.arange(n)+.5,prof[:,i]) for i in range(3)],-1).astype(np.float32)
-NAT='natural' in sys.argv[3:]
-if NAT:
+NAT='natural' in sys.argv[3:]; ORIG='original' in sys.argv[3:]
+if ORIG:
+    # keep the photo's own sky; patch only the wires and the dark outline round the moon
+    base=nb(12*s)*w+nb(45*s)*(1-w)
+    e=np.clip((d-R-5*s)/(12*s),0,1)[...,None]; o_=a*e+base*(1-e)
+    for Y,h in wires:
+        yc=np.interp(xx[0]/s,X,Y)*s; h=(h+3)*s; ly=(yy-yc).astype(np.float32)
+        up=cv2.remap(o_,xx,(yy-2*(ly+h)).astype(np.float32),1,borderMode=cv2.BORDER_REFLECT)
+        dn=cv2.remap(o_,xx,(yy+2*(h-ly)).astype(np.float32),1,borderMode=cv2.BORDER_REFLECT)
+        k=np.clip((ly+h)/(2*h),0,1); k=(k*k*(3-2*k))[...,None]
+        m_=np.clip((h-np.abs(ly))/(5*s),0,1)[...,None]
+        o_=o_*(1-m_)+(up*(1-k)+dn*k)*m_
+        # ease the brightness jump the wire left between its two sides
+        z=np.clip(1-np.abs(ly)/(75*s),0,1)[...,None]; z=z*z*(3-2*z)
+        lo_=G(o_,7*s); wide=cv2.GaussianBlur(o_,(0,0),sigmaX=12*s,sigmaY=32*s); zz=np.clip((44*s-np.abs(ly))/(16*s),0,1)[...,None]; o_=o_+(wide-lo_)*z; o_=o_*(1-.95*zz)+cv2.GaussianBlur(o_,(0,0),sigmaX=5*s,sigmaY=20*s)*.95*zz
+    sky=o_
+elif NAT:
     # real haze: how the photo's own sky differs from an even ring, minus the horizontal steps at the wires
     fine=nb(9*s)*w+nb(45*s)*(1-w); q=np.log((G(fine,5*s).mean(2)+.012)/(ring.mean(2)+.012))
     away=(d>R+25*s)
@@ -82,16 +97,18 @@ moon=np.stack([np.interp(t,stops,ramp[:,i]) for i in range(3)],-1).astype(np.flo
 rr=np.clip(d[y0:y1,x0:x1]/R,0,1); moon*=(.80+.20*np.sqrt(1-rr**2))[...,None]
 # --- grade the sky: deeper, blue-black shadows, smooth amber halo
 l=sky.mean(2,keepdims=True)
+if ORIG: pre=sky.copy()
 if not NAT: sky=sky**1.12; sky=sky*np.array([.92,.93,1.0])+np.clip(1-l*5,0,1)*np.array([.020,.006,-.012])
 halo=0*d if NAT else np.exp(-np.clip(d-R,0,None)/(26*s))*.16+np.exp(-np.clip(d-R,0,None)/(110*s))*.07
 sky=1-(1-np.clip(sky,0,1))*(1-halo[...,None]*np.array([.30,.62,1.0]))
 v=1-.35*np.clip(np.hypot((xx-cx)/(W*.9),(yy-cy)/(H*.62))-.35,0,None)**1.5
 sky*=v[...,None]
+if ORIG: sky=pre
 out=sky.copy(); al=np.clip((R-1-d)/2.2+.5,0,1)[...,None]
 full=sky.copy(); full[y0:y1,x0:x1]=moon
 out=sky*(1-al)+full*al
 # light spill over the rim + grain (also stops banding)
 b=G(np.where(d[...,None]<R,out,0).astype(np.float32),9*s); out=1-(1-out)*(1-.13*b)
 n=G(np.random.default_rng(3).standard_normal((H,W)).astype(np.float32),.7)[...,None]
-out+=n*.011
+out+=n*(.004 if ORIG else .011)
 cv2.imwrite(sys.argv[2],(np.clip(out,0,1)*255+.5).astype(np.uint8),[1,95])
