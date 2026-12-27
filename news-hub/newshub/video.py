@@ -587,7 +587,9 @@ def narration(cfg, kind, stories, now, narrate="ai", detail_chars=450):
         part = ("बिहान" if h < 11 else "दिउँसो" if h < 16 else "साँझ" if h < 20 else "राति") if ne else \
             ("morning" if h < 11 else "afternoon" if h < 16 else "evening")
         intro = f"{site['name_ne']}। {part}का विस्तृत समाचार।" if ne else f"This is {site['name']}: this {part}'s news in full."
-    else:
+    elif narrate == "titles":
+        intro = ""                  # a short video: the first headline is heard at once (people swipe in a second
+    else:                           # or two); the cover and the bar already say whose news it is
         part = "morning" if now.hour < 11 else "afternoon" if now.hour < 16 else "evening"
         intro = f"{site['name_ne']}। अहिलेका मुख्य समाचार।" if ne else f"This is {site['name']}. Here are the top stories this {part}."
     lang = cfg["video"]["language"]
@@ -602,7 +604,9 @@ def narration(cfg, kind, stories, now, narrate="ai", detail_chars=450):
         elif narrate == "titles":
             summ = ""
         lines.append([title.rstrip(".") + ".", summ] if summ else [title.rstrip(".") + "."])
-    if website(cfg):
+    if narrate == "titles":         # short: a long goodbye is where people swipe away
+        outro = "थप समाचारका लागि न्युज बेल फलो गर्नुहोस्।" if ne else f"Follow {site['name']} for more news."
+    elif website(cfg):
         outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
     else:
         outro = ("विस्तृत समाचार पोस्टमा र हाम्रो फेसबुक पेज न्युज बेलमा पढ्नुहोस्। थप समाचारका लागि फलो गर्नुहोस्।" if ne
@@ -610,12 +614,15 @@ def narration(cfg, kind, stories, now, narrate="ai", detail_chars=450):
     return intro, lines, outro
 
 
+INTRO_SHORT = 1.0               # seconds of cover before a short video's first headline
+
+
 def estimate_seconds(cfg, stories, narrate="ai", detail_chars=450, now=None):
     """About how long a video of these stories runs, from how much the voice reads."""
     now = now or datetime.now(ZoneInfo(cfg["site"]["timezone"]))
     intro_t, lines, outro_t = narration(cfg, "bulletin", stories, now, narrate, detail_chars)
     talk = lambda t: len(t if isinstance(t, str) else " ".join(t)) / CHARS_PER_SECOND    # noqa: E731
-    return (max(3.2, talk(intro_t) + 1.3) + sum(max(6.0, talk(t) + 1.7) for t in lines)
+    return ((max(3.2, talk(intro_t) + 1.3) if intro_t else INTRO_SHORT) + sum(max(6.0, talk(t) + 1.7) for t in lines)
             + max(3.5, talk(outro_t) + 1.3))
 
 
@@ -651,10 +658,13 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", det
         for i, text in enumerate([intro_t] + lines + [outro_t]):
             p = tmp / f"v{i}.wav"
             words = text if isinstance(text, str) else " ".join(text)
+            if not words.strip():                                # no intro: a moment of the cover, then the news
+                voices.append(np.zeros(0, dtype=np.float32))
+                continue
             engine = speak(text, "ne" if has_devanagari(words) else "en", cfg, p, log)   # the voice for the script
             voices.append(read_wav(p))
         log(f"  voice: {engine}")
-        durs = [max(3.2, len(voices[0]) / SR + 0.8)]
+        durs = [max(3.2, len(voices[0]) / SR + 0.8) if intro_t else INTRO_SHORT]
         durs += [max(6.0, len(v) / SR + 1.2) for v in voices[1:-1]]
         durs += [max(3.5, len(voices[-1]) / SR + 0.8)]
         total = sum(durs)

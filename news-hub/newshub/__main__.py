@@ -241,12 +241,16 @@ def day_part(now, ne=True):
 def digest_post(leads, cfg, lang, now):
     """The text of a digest: each story's headline and its detail, short and clear."""
     ne, g = lang == "ne", cfg["digest"]
+    lead = leads[0]["ai"].get("title_ne" if ne else "title_en") if leads and leads[0].get("ai") else None
+    lead = (lead or (leads[0]["title"] if leads else "")).replace("[SAMPLE] ", "")
     if ne:
         date = bs_label(nepali_datetime.date.from_datetime_date(now.date()))
         head = f"🔔 {cfg['site']['name_ne']} | {day_part(now)}का मुख्य समाचार, {date}"
+        more = f"र अरू {len(leads) - 1} मुख्य समाचार 👇".translate(str.maketrans("0123456789", "०१२३४५६७८९"))
     else:
         head = f"🔔 {cfg['site']['name']} | {day_part(now, False)} news, {now:%d %b %Y}"
-    lines = [head, ""]
+        more = f"and {len(leads) - 1} more top stories 👇"
+    lines = [f"🔴 {lead}", more, "", head, ""] if len(leads) > 1 else [f"🔴 {lead}", "", head, ""]
     for i, s in enumerate(leads, 1):
         ai_ = s.get("ai") or {}
         title = ((ai_.get("title_ne") if ne else ai_.get("title_en")) or s["title"]).replace("[SAMPLE] ", "")
@@ -296,8 +300,9 @@ def digest_step(clusters, cfg, state, now, dry_run, quiet):
             print(f"  digest: {len(clusters)} new stories waiting; the next digest from {nxt:%H:%M}")
             return
     lang = c["language"]
-    picks = mix([(lead, cl) for cl in clusters for lead in [card_lead(cl, cfg, lang, True)[0]] if lead], cfg,
-                key=lambda p: p[0])
+    picks = [(lead, cl) for cl in clusters for lead in [card_lead(cl, cfg, lang, True)[0]] if lead]
+    picks.sort(key=lambda p: len(p[1]["sources"]), reverse=True)   # the story most outlets carry first: the talk of the day
+    picks = mix(picks, cfg, key=lambda p: p[0])
     if len(picks) < g["min_stories"]:
         print(f"  digest: {len(picks)} new stories so far, waiting for {g['min_stories']}")
         return
