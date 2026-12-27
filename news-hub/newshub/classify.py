@@ -112,6 +112,30 @@ def same_event(a, b, window, overlap=0.34):
     return len(wa & wb) / max(1, min(len(wa), len(wb))) >= overlap
 
 
+# Words any disaster headline may have: sharing them doesn't make two headlines one event.
+EVENT_COMMON = {"जनाको", "मृत्यु", "भीषण", "कम्तीमा", "घाइते", "बेपत्ता", "हुँदा", "हुने", "भएको", "भएका", "संख्या",
+                "सङ्ख्या", "पुग्यो", "अहिलेसम्म", "परेर", "नेपाल", "killed", "dead", "dies", "died", "injured", "least",
+                "people", "missing", "death", "toll", "nepal", "after"}
+
+
+def same_disaster(a, b, cfg):
+    """Whether two headlines are about one disaster, a later report included (a new death
+    toll, another outlet's wording): the same kind of event, and a place or another telling
+    word in common. Word endings are ignored (ज्ञानेश्वर, ज्ञानेश्वरमा)."""
+    kinds = cfg["emergency"]["words"]
+    na, nb = norm(a), norm(b)
+    if na == nb:
+        return True
+    if not any(has_word(na, k) and has_word(nb, k) for k in kinds):
+        return False
+
+    def telling(text):
+        return {w[:5] for w in content_words(text) if len(w) >= 4 and w not in EVENT_COMMON
+                and not w.startswith("नेपाल") and not any(has_word(w, k) for part in kinds for k in part.split())
+                and not re.fullmatch(r"[\d०-९]+", w)}
+    return bool(telling(a) & telling(b))
+
+
 def find_emergencies(items, cfg, lang="en"):
     """Group fresh emergency candidates that report the same event.
 
