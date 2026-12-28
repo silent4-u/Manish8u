@@ -433,19 +433,25 @@ class Renderer:
         return img
 
     def outro_layer(self):
-        img = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
+        """The closing screen: one thing to do, follow, with where to find the channel."""
+        W, H, u = self.W, self.H, min(self.W, self.H)
+        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img, "RGBA")
         site = self.cfg["site"]
-        cy = self.H * 0.40
-        if website(self.cfg):
-            t1, gold = self.label("For more news", "थप समाचारका लागि"), website(self.cfg)
-        else:
-            t1 = self.label("Full details in the post and on Facebook", "विस्तृत विवरण पोस्टमा र फेसबुकमा")
-            gold = f'Facebook: {site.get("facebook", site["name"])}'
-        put(d, (self.W / 2, cy), t1, int(self.W * 0.055), True, anchor="mm")
-        put(d, (self.W / 2, cy + self.W * 0.09), gold, int(self.W * 0.045), True, fill=GOLD, anchor="mm")
-        t2 = self.label(f"Follow {self.cfg['video']['handles']}", f"फलो गर्नुहोस् {self.cfg['video']['handles']}")
-        put(d, (self.W / 2, cy + self.W * 0.18), t2, int(self.W * 0.04), fill=(210, 220, 235), anchor="mm")
+        cy = H * (0.36 if H > W else 0.30)
+        put(d, (W / 2, cy), self.label(site["name"], site["name_ne"]), int(u * 0.13), True, fill=GOLD, anchor="mm")
+        put(d, (W / 2, cy + u * 0.13), self.label("New stories all day", "दिनभर ताजा समाचार"), int(u * 0.055), True, anchor="mm")
+        text, size = self.label("FOLLOW", "फलो गर्नुहोस्"), int(u * 0.075)                       # the button
+        bw, bh, by = width(d, text, size, True) + u * 0.14, u * 0.15, cy + u * 0.29
+        d.rounded_rectangle([W / 2 - bw / 2, by - bh / 2, W / 2 + bw / 2, by + bh / 2], bh / 2, fill=RED,
+                            outline=WHITE, width=5)
+        put(d, (W / 2, by), text, size, True, anchor="mm")
+        lines = [f'Facebook: {site.get("facebook", site["name"])}']
+        if site.get("instagram"):
+            lines.append(f'Instagram: {site["instagram"]}')
+        lines += [website(self.cfg)] if website(self.cfg) else []
+        for i, line in enumerate(lines):
+            put(d, (W / 2, by + u * (0.15 + 0.065 * i)), line, int(u * 0.042), True, fill=(220, 228, 240), anchor="mm")
         return img
 
     # one frame
@@ -605,7 +611,9 @@ def narration(cfg, kind, stories, now, narrate="ai", detail_chars=450):
             summ = ""
         lines.append([title.rstrip(".") + ".", summ] if summ else [title.rstrip(".") + "."])
     if narrate == "titles":         # short: a long goodbye is where people swipe away
-        outro = "थप समाचारका लागि न्युज बेल फलो गर्नुहोस्।" if ne else f"Follow {site['name']} for more news."
+        every = round(cfg.get("digest", {}).get("every_minutes", 120) / 60)     # a reason to follow, and a true one
+        words = {1: "हरेक घण्टा", 2: "हरेक दुई घण्टामा", 3: "हरेक तीन घण्टामा"}.get(every, "दिनभर")
+        outro = f"{words} नयाँ समाचार। न्युज बेल फलो गर्नुहोस्।" if ne else f"New stories all day. Follow {site['name']}."
     elif website(cfg):
         outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
     else:

@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 import nepali_datetime
 
 from . import DATA, PAGES, SITE, load_config, outlet_summaries, show_sources, website
-from . import ai, notices, publish, samples, site, store
+from . import ai, notices, publish, samples, site, stats, store
 from .site import bs_label
 from .classify import famous, find_emergencies, rank, same_disaster, same_event, sort_story, today, verified
 from .collect import collect, merge
@@ -534,6 +534,11 @@ def run(args):
     print("Website:")
     site.build(items, cfg, site.copy_videos(DATA / "videos"))
     build_pages(cfg, state)
+    if args.publish:
+        try:
+            stats.daily(cfg, state, now)
+        except Exception as e:                          # only numbers: never worth a failed run (and an error's
+            print(f"  results: {type(e).__name__}")     # text may hold the address with the token)
     store.save_items(items, cfg["site"]["keep_days"])
     store.save_state(state)
     print("Done.")
