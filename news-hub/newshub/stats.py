@@ -4,6 +4,9 @@ numbers and not by feel. Read with the Page's own token through Meta's Graph API
 totals only, never who followed, liked or commented. Printed in the run's log, and the
 follower counts kept in the state. Nothing here can stop a run."""
 import os
+from datetime import datetime
+from statistics import median
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -60,6 +63,20 @@ def best(posts, n=5):
     return sorted(posts, key=key, reverse=True)[:n]
 
 
+PARTS = (("before 9", 0, 9), ("9 to 12", 9, 12), ("12 to 17", 12, 17), ("after 17", 17, 24))
+
+
+def by_time(posts, tz, now):
+    """The usual (median) views by the Nepal time a video went out; not the ones under a
+    day old, which are still collecting views."""
+    seen = {name: [] for name, _, _ in PARTS}
+    for p in posts:
+        when = datetime.strptime(p["when"], "%Y-%m-%dT%H:%M:%S%z").astimezone(tz)
+        if p["views"] is not None and (now - when).total_seconds() >= 86400:
+            seen[next(name for name, a, b in PARTS if a <= when.hour < b)].append(p["views"])
+    return ", ".join(f"{name}: {median(v):.0f} ({len(v)} videos)" for name, v in seen.items() if v)
+
+
 def daily(cfg, state, now, log=print):
     """Once a day, from stats.hour (and at once the first time)."""
     c = cfg.get("stats") or {}
@@ -90,6 +107,9 @@ def daily(cfg, state, now, log=print):
         log(f"  {name} ({who}): {row[key]} followers{change}")
         if why:
             log(f"    some numbers not given: {why}")
+        times = by_time(posts, ZoneInfo(cfg["site"]["timezone"]), now)
+        if times:
+            log(f"    usual views by Nepal time: {times}")
         for p in best(posts):
             views = f"{p['views']} views, " if p["views"] is not None else ""
             shares = f", {p['shares']} shares" if p.get("shares") else ""

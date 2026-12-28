@@ -179,7 +179,9 @@ emergency:
   min_sources: 2
   window_hours: 6
   max_age_hours: 3        # only alert on news this fresh
-  words: [earthquake, tsunami, flood, flash flood, landslide, avalanche, cyclone, wildfire, explosion, blast,
+  # A headline with one of these is an emergency; "a+b" needs both words, anywhere in it.
+  words: [helicopter+crash, aircraft+crash, हेलिकप्टर+दुर्घटना, हेलिकोप्टर+दुर्घटना, विमान+दुर्घटना, जहाज+दुर्घटना,
+          डुङ्गा+पल्ट, भीषण आगलागी, earthquake, tsunami, flood, flash flood, landslide, avalanche, cyclone, wildfire, explosion, blast,
           plane crash, bus accident, collapse, evacuation, state of emergency, curfew, glacial lake, outburst,
           भूकम्प, सुनामी, बाढी, पहिरो, हिमपहिरो, विस्फोट, बस दुर्घटना, विमान दुर्घटना, हवाई दुर्घटना, कर्फ्यु,
           संकटकाल, हिमताल]     # not plain दुर्घटना: everyday road accidents go out as ordinary cards
@@ -189,7 +191,7 @@ emergency:
   not_words: [पीडित, प्रभावित, पुनर्स्थापना, पुनःस्थापना, पुनर्निर्माण, पुनर्वास, राहत, बीमा, अनुदान, क्षतिपूर्ति,
               दाबी, प्रस्ताव, संकल्प, जोखिम, विश्लेषक, अलपत्र, अझै, सम्झना, वार्षिकी, स्मृति, बैठक, छलफल,
               निर्देशन, माग, नेप्से, सेयर, बजेट, अर्थ समाचार, महिनापछि, वर्षपछि, परिवारलाई, हस्तान्तरण, पहिचान,
-              बुझाइ, बाहेक, रोकथाम, संलग्नता, victims, relief, rebuild, reconstruction, insurance,
+              बुझाइ, बाहेक, रोकथाम, संलग्नता, प्रतिवेदन, छानबिन, victims, relief, rebuild, reconstruction, insurance,
               anniversary, risk, warns, aid, compensation, recovery, survivors]
   max_per_day: 3          # breaking posts a day found by words (USGS and GDACS alerts aren't limited);
                           # the rest go into the next digest. Many "breaking" photos a day lower the reach.

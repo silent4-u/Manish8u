@@ -19,7 +19,10 @@ def norm(text):
 
 
 def has_word(text, word):
-    """Whole-word match for English; plain containment for Devanagari (suffixes attach)."""
+    """Whole-word match for English; plain containment for Devanagari (suffixes attach).
+    "a+b" needs both, anywhere in the text."""
+    if "+" in word:
+        return all(has_word(text, w) for w in word.split("+"))
     if re.search(r"[ऀ-ॿ]", word):
         return word in text
     return re.search(r"(?<![a-z])" + re.escape(word.lower()), text) is not None
@@ -131,7 +134,7 @@ def same_disaster(a, b, cfg):
 
     def telling(text):
         return {w[:5] for w in content_words(text) if len(w) >= 4 and w not in EVENT_COMMON
-                and not w.startswith("नेपाल") and not any(has_word(w, k) for part in kinds for k in part.split())
+                and not w.startswith("नेपाल") and not any(has_word(w, k) for part in kinds for k in re.split(r"[ +]", part))
                 and not re.fullmatch(r"[\d०-९]+", w)}
     return bool(telling(a) & telling(b))
 
