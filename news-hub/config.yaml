@@ -90,8 +90,16 @@ famous: [elon musk, musk, एलन मस्क, मस्कले, मस्�
 
 # The full news videos: 5 to 8 minutes, each story's headline and detail read in full.
 # On Facebook they are ordinary videos (Reels are at most 90 s), on Instagram Reels.
+#
+# When to post: Facebook shows only the first 6 videos the Page posts in a day, and its
+# day seems to start at midnight in California: 13:45 in Nepal (12:45 in summer). Measured
+# 21 to 28 Dec 2026, not documented by Facebook: the first 6 usually got 212 views, the 30
+# later ones 3, never more than 11. The noon bulletin was always a later one. (On 22 Dec
+# only 5 were shown; an upload that failed that evening may have counted.) So: 6 a day,
+# all after the new day starts: the bulletins at 14:00 and 18:00, and the digests at 16:00,
+# 19:30, 21:00 and 06:30 the next morning. A video posted by hand uses one of the 6 too.
 bulletins:
-  times: ["12:00", "18:00"]   # Nepal time
+  times: ["14:00", "18:00"]   # Nepal time
   window_minutes: 60      # the first run up to this long after a time makes that bulletin
                           # (GitHub's scheduled runs are often 5-30 minutes late)
   stories: 15             # candidates: each bulletin gathers today's news since the last one (no story twice)
@@ -126,7 +134,9 @@ digest:
   format: video           # video: a short video reading the headlines (a Reel); photo: one photo listing them
   video_max_seconds: 45   # fewer stories when the headlines would take longer: short Reels are watched
                           # to the end and shown to more people (32-41 s did far better than 75-82 s)
-  every_minutes: 120      # at most one digest this often
+  times: ["06:30", "16:00", "19:30", "21:00"]   # Nepal time, in order (why: see the bulletins above)
+  window_minutes: 90      # the first run up to this long after a time makes that digest
+  every_minutes: 120      # without times: at most one digest this often
   min_stories: 3          # wait until at least this many new stories
   max_stories: 4          # the rest wait for the next digest
   max_per_day: 8
