@@ -199,6 +199,12 @@ emergency:
   usgs_world_magnitude: 6.5    # quakes anywhere at least this strong
   gdacs_levels: [Red, Orange]
 
+# The channel's own results, once a day in the run's log: followers on Facebook and
+# Instagram, and the best of the latest posts (totals only, from Meta's own API).
+stats:
+  enabled: true
+  hour: 20                # Nepal time: from the first run after this
+
 video:
   enabled: true
   formats: [vertical]     # vertical (1080x1920: Reels, Shorts, TikTok) and/or horizontal (1920x1080)
@@ -220,7 +226,8 @@ video:
                           # its own when an office or party published one, else a Pexels stock photo
                           # marked "प्रतीकात्मक तस्बिर" (needs PEXELS_API_KEY), but never for a story
                           # about a person: then no photo. Outlets' photos never
-  handles: "@newsbellnepal"   # shown on the closing card and the bottom bar
+  handles: "Instagram @news_.bell"   # shown in the bottom bar of videos and cards, after the channel's name
+                          # (the Facebook Page has that name): keep it a real account people can find
 
 ai:
   enabled: auto           # auto: on when ANTHROPIC_API_KEY is set

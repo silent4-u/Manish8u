@@ -45,6 +45,7 @@ def load_state():
     state.setdefault("notice_log", [])     # "YYYY-MM-DD|office or party" for each notice posted
     state.setdefault("digest_times", [])   # when digests were posted (ISO, Nepal time)
     state.setdefault("breaking_log", [])   # breaking news found by words: [ISO Nepal time, nepal/world, headline]
+    state.setdefault("stats", [])          # follower counts, one row a day (stats.py)
     state.setdefault("ig_queue", [])       # Reels waiting for Instagram: served from the site first
     return state
 
@@ -52,6 +53,7 @@ def load_state():
 def save_state(state):
     state["posts"] = state["posts"][-300:]
     state["alerted"] = state["alerted"][-500:]
+    state["stats"] = state["stats"][-400:]
     state["breaking_log"] = state["breaking_log"][-100:]
     state["bulletins"] = state["bulletins"][-100:]
     state["carded"] = state["carded"][-1000:]
