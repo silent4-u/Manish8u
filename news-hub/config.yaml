@@ -201,11 +201,11 @@ emergency:
   usgs_world_magnitude: 6.5    # quakes anywhere at least this strong
   gdacs_levels: [Red, Orange]
 
-# The channel's own results, once a day in the run's log: followers on Facebook and
-# Instagram, and the best of the latest posts (totals only, from Meta's own API).
+# The channel's own results in the run's log: followers on Facebook and Instagram, the
+# views by day, and the best of the latest posts (totals only, from Meta's own API).
 stats:
   enabled: true
-  hour: 20                # Nepal time: from the first run after this
+  every_hours: 3
 
 video:
   enabled: true
