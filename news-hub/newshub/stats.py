@@ -79,14 +79,17 @@ def published(p, tz):
 
 def by_day(posts, tz, now, days=8):
     """One line a day, today first: the videos that went out that day and the views they
-    have by now. Today's are still collecting, so they always look low beside older ones."""
+    have by now, each with its Nepal time ("06:33=244"), to see which ones get stuck. Today's are still collecting, so they always look low beside older ones."""
     lines = []
     for back in range(days):
         day = (now - timedelta(days=back)).date()
-        v = [p["views"] for p in posts if p["views"] is not None and published(p, tz).date() == day]
+        out = sorted((published(p, tz), p["views"]) for p in posts
+                     if p["views"] is not None and published(p, tz).date() == day)
+        v = [views for _, views in out]
         if v:
             lines.append(f"{day:%d %b}: {len(v)} videos, {sum(v)} views so far, usual {median(v):.0f}"
-                         + (" (still collecting)" if back < 2 else ""))
+                         + (" (still collecting)" if back < 2 else "")
+                         + ": " + " ".join(f"{when:%H:%M}={views}" for when, views in out))
     return lines
 
 
