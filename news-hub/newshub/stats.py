@@ -1,10 +1,10 @@
-"""The channel's own results, once a day: how many followers the Facebook Page and the
+"""The channel's own results, every few hours: how many followers the Facebook Page and the
 Instagram account have, and how the latest posts did, so that changes are judged by
 numbers and not by feel. Read with the Page's own token through Meta's Graph API;
 totals only, never who followed, liked or commented. Printed in the run's log, and the
 follower counts kept in the state. Nothing here can stop a run."""
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from statistics import median
 from zoneinfo import ZoneInfo
 
@@ -38,10 +38,17 @@ def total(post, key):
 def facebook_posts(g, page, tok):
     """The Page's latest Reels with their views when Facebook gives them to this token
     (they may need the read_insights permission), else its latest posts with reactions."""
-    data, why = get(f"{g}/{page}/video_reels", tok, fields=f"created_time,description,views,{LIKES}", limit=40)
-    if data and data.get("data"):
-        return [{"when": p["created_time"], "text": first_line(p.get("description")), "views": p.get("views"),
-                 "likes": total(p, "likes"), "comments": total(p, "comments")} for p in data["data"]], None
+    reels, after, why = [], None, None
+    for _ in range(3):                               # about 10 a day: two pages hold the last week
+        more = {"after": after} if after else {}
+        data, why = get(f"{g}/{page}/video_reels", tok, fields=f"created_time,description,views,{LIKES}", limit=50, **more)
+        reels += (data or {}).get("data", [])
+        after = (((data or {}).get("paging") or {}).get("cursors") or {}).get("after")
+        if not after or not data.get("data"):
+            break
+    if reels:
+        return [{"id": p["id"], "when": p["created_time"], "text": first_line(p.get("description")), "views": p.get("views"),
+                 "likes": total(p, "likes"), "comments": total(p, "comments")} for p in reels], why
     posts, why2 = get(f"{g}/{page}/published_posts", tok, fields=f"created_time,message,shares,{LIKES}", limit=40)
     if posts is None:
         return [], why or why2
@@ -66,23 +73,60 @@ def best(posts, n=5):
 PARTS = (("before 9", 0, 9), ("9 to 12", 9, 12), ("12 to 17", 12, 17), ("after 17", 17, 24))
 
 
+def published(p, tz):
+    return datetime.strptime(p["when"], "%Y-%m-%dT%H:%M:%S%z").astimezone(tz)
+
+
+def by_day(posts, tz, now, days=8):
+    """One line a day, today first: the videos that went out that day and the views they
+    have by now. Today's are still collecting, so they always look low beside older ones."""
+    lines = []
+    for back in range(days):
+        day = (now - timedelta(days=back)).date()
+        v = [p["views"] for p in posts if p["views"] is not None and published(p, tz).date() == day]
+        if v:
+            lines.append(f"{day:%d %b}: {len(v)} videos, {sum(v)} views so far, usual {median(v):.0f}"
+                         + (" (still collecting)" if back < 2 else ""))
+    return lines
+
+
+def gained(posts, state, tz, now, days=8):
+    """Adds the views all videos got since the last check to today's count, and returns the
+    counts by day: this is what to compare a day with, as old videos count too. A video
+    not seen before counts only if it went out since then: an older one may only have
+    been missing from the last answer."""
+    old, counts, last = state["views_seen"], state["views_by_day"], state.get("stats_at")
+    seen = {p["id"]: p for p in posts if p.get("id") and p["views"] is not None}
+    if seen and old and last:
+        day = now.strftime("%Y-%m-%d")
+        counts[day] = counts.get(day, 0) + sum(
+            max(0, p["views"] - old.get(i, 0)) for i, p in seen.items()
+            if i in old or published(p, tz) >= datetime.fromisoformat(last))
+    old = {i: v for i, v in old.items() if i not in seen}
+    state["views_seen"] = dict(list({**old, **{i: seen[i]["views"] for i in reversed(seen)}}.items())[-300:])
+    state["views_by_day"] = dict(sorted(counts.items())[-60:])
+    return dict(sorted(counts.items())[-days:])
+
+
 def by_time(posts, tz, now):
     """The usual (median) views by the Nepal time a video went out; not the ones under a
     day old, which are still collecting views."""
     seen = {name: [] for name, _, _ in PARTS}
     for p in posts:
-        when = datetime.strptime(p["when"], "%Y-%m-%dT%H:%M:%S%z").astimezone(tz)
+        when = published(p, tz)
         if p["views"] is not None and (now - when).total_seconds() >= 86400:
             seen[next(name for name, a, b in PARTS if a <= when.hour < b)].append(p["views"])
     return ", ".join(f"{name}: {median(v):.0f} ({len(v)} videos)" for name, v in seen.items() if v)
 
 
 def daily(cfg, state, now, log=print):
-    """Once a day, from stats.hour (and at once the first time)."""
+    """Every stats.every_hours (and at once the first time)."""
     c = cfg.get("stats") or {}
     page, tok = os.environ.get("FB_PAGE_ID", "").strip(), os.environ.get("FB_PAGE_TOKEN", "").strip()
     day, past = now.strftime("%Y-%m-%d"), state["stats"]
-    if not c.get("enabled") or not page or not tok or (past and (past[-1]["day"] == day or now.hour < c.get("hour", 20))):
+    last = state.get("stats_at")
+    if not c.get("enabled") or not page or not tok or \
+            (last and now - datetime.fromisoformat(last) < timedelta(hours=c.get("every_hours", 3), minutes=-5)):
         return
     log("Results:")
     g = f"https://graph.facebook.com/{cfg['publish']['facebook']['graph_version']}"
@@ -102,12 +146,19 @@ def daily(cfg, state, now, log=print):
         else:
             log(f"  instagram: no numbers ({why})")
     for name, who, key, (posts, why) in sides:
-        before = next((p for p in reversed(past) if p.get(key) is not None), None)
+        before = next((p for p in reversed(past) if p["day"] != day and p.get(key) is not None), None)
         change = f" ({row[key] - before[key]:+d} since {before['day']})" if before and row[key] is not None else ""
         log(f"  {name} ({who}): {row[key]} followers{change}")
         if why:
             log(f"    some numbers not given: {why}")
-        times = by_time(posts, ZoneInfo(cfg["site"]["timezone"]), now)
+        tz = ZoneInfo(cfg["site"]["timezone"])
+        for line in by_day(posts, tz, now):
+            log(f"    out on {line}")
+        if key == "facebook":
+            days = gained(posts, state, tz, now)
+            if days:
+                log("    views gained in the day, all videos: " + ", ".join(f"{d[5:]}: {n}" for d, n in days.items()))
+        times = by_time(posts, tz, now)
         if times:
             log(f"    usual views by Nepal time: {times}")
         for p in best(posts):
@@ -115,4 +166,8 @@ def daily(cfg, state, now, log=print):
             shares = f", {p['shares']} shares" if p.get("shares") else ""
             log(f"    {p['when'][:16]}  {views}{p['likes']} likes, {p['comments']} comments{shares}: {p['text']}")
     if len(row) > 1:                                 # no numbers at all: tried again next run
-        past.append(row)
+        if past and past[-1]["day"] == day:
+            past[-1].update(row)
+        else:
+            past.append(row)
+        state["stats_at"] = now.isoformat()

@@ -46,6 +46,8 @@ def load_state():
     state.setdefault("digest_times", [])   # when digests were posted (ISO, Nepal time)
     state.setdefault("breaking_log", [])   # breaking news found by words: [ISO Nepal time, nepal/world, headline]
     state.setdefault("stats", [])          # follower counts, one row a day (stats.py)
+    state.setdefault("views_seen", {})     # Facebook video id -> views at the last check
+    state.setdefault("views_by_day", {})   # views gained by all videos, by Nepal day
     state.setdefault("ig_queue", [])       # Reels waiting for Instagram: served from the site first
     return state
 
