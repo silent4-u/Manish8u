@@ -367,9 +367,9 @@ class Renderer:
             if credit:
                 cs = int(min(W, H) * 0.026)
                 cw = width(d, credit, cs, True) + 28
-                d.rounded_rectangle([box[0] + x // 2, box[1] + 18, box[0] + x // 2 + cw, box[1] + 18 + cs * 1.7], 10,
-                                    fill=(0, 0, 0, 170))
-                put(d, (box[0] + x // 2 + 14, box[1] + 18 + cs * 0.85), credit, cs, True, anchor="lm")
+                cy = (b_top if vertical else box[3] - 16) - 16 - cs * 1.7    # low on the photo, clear of the bars as it moves
+                d.rounded_rectangle([box[0] + x // 2, cy, box[0] + x // 2 + cw, cy + cs * 1.7], 10, fill=(0, 0, 0, 170))
+                put(d, (box[0] + x // 2 + 14, cy + cs * 0.85), credit, cs, True, anchor="lm")
         else:
             b_top = L["top"] + int(H * (0.06 if vertical else 0.07))
         b_bot = b_top + bh
@@ -419,7 +419,13 @@ class Renderer:
         lines = lines[:5]
         hy = top_y + max(0, (room - len(lines) * size * 1.28) / 2)
         o = max(3, size // 22)
+        self.cover_words, self.cover_size = [], size          # (x, y, word): lit up as the voice reads them
         for line in lines:
+            at = 0
+            for word in line.split(" "):
+                if word:
+                    self.cover_words.append((x + width(d, line[:at], size, True), hy, word))
+                at += len(word) + 1
             for dx2, dy2 in ((-o, 0), (o, 0), (0, -o), (0, o), (-o, -o), (o, o), (-o, o), (o, -o), (o + 2, o + 3)):
                 put(d, (x + dx2, hy + dy2), line, size, True, fill=(0, 0, 0))
             put(d, (x, hy), line, size, True, fill=GOLD)
@@ -455,6 +461,29 @@ class Renderer:
         return img
 
     # one frame
+    def cover_frame(self, seg, u):
+        """The cover in motion, so that the first seconds don't look like a still: it moves
+        closer, and the headline's words light up as the voice reads them (most people watch
+        without sound). At u = 0 it is the plain cover: that frame is the thumbnail."""
+        layer, W, H = seg["layer"], self.W, self.H
+        if u <= 0:
+            return layer
+        read, words = seg.get("read"), self.cover_words
+        if read and words:                                    # read: (when the headline starts, how long it takes)
+            done, whole, now = 0, sum(len(w) + 1 for _, _, w in words), (u - read[0]) / read[1]
+            for x, y, w in words:
+                a, done = done / whole, done + len(w) + 1
+                if a <= now < done / whole:
+                    layer, size = layer.copy(), self.cover_size
+                    d = ImageDraw.Draw(layer, "RGBA")
+                    d.rounded_rectangle([x - size * 0.12, y + size * 0.02, x + width(d, w, size, True) + size * 0.12,
+                                         y + size * 1.32], size * 0.16, fill=RED)
+                    put(d, (x, y), w, size, True)
+        z = 1 + 0.03 * ease(u / 0.5) + 0.012 * min(u, 3)      # a quick push in, then slowly on
+        cy = self.L["top"] + 0.72 * (self.L["ticker"] - self.L["top"])   # toward here: nothing slides under the bars
+        x0, y0 = W / 2 * (1 - 1 / z), cy * (1 - 1 / z)
+        return layer.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + W / z, y0 + H / z))
+
     def frame(self, t, seg, segs):
         L, W, H = self.L, self.W, self.H
         f = self.bg.copy()
@@ -470,7 +499,7 @@ class Renderer:
                        (sx + 120, H * (0.25 + 0.2 * i) + 6), (sx - 100, H * (0.25 + 0.2 * i) + 6)], fill=(90, 150, 255, 40))
         u = t - seg["start"]
         if seg["type"] == "intro":                          # the cover: whole from the first frame
-            f.alpha_composite(seg["layer"])
+            f.alpha_composite(self.cover_frame(seg, u))
         elif seg["type"] == "outro":
             f.alpha_composite(fade(seg["layer"], ease(u / 0.5)))
         else:
@@ -588,13 +617,8 @@ def narration(cfg, kind, stories, now, narrate="ai", detail_chars=450):
     site = cfg["site"]
     if kind == "alert":
         intro = f"{site['name_ne']}। ताजा खबर।" if ne else f"{site['name']}. Breaking news."
-    elif narrate == "full":
-        h = now.hour
-        part = ("बिहान" if h < 11 else "दिउँसो" if h < 16 else "साँझ" if h < 20 else "राति") if ne else \
-            ("morning" if h < 11 else "afternoon" if h < 16 else "evening")
-        intro = f"{site['name_ne']}। {part}का विस्तृत समाचार।" if ne else f"This is {site['name']}: this {part}'s news in full."
-    elif narrate == "titles":
-        intro = ""                  # a short video: the first headline is heard at once (people swipe in a second
+    elif narrate in ("titles", "full"):
+        intro = ""                  # the first headline is heard at once (people swipe in a second
     else:                           # or two); the cover and the bar already say whose news it is
         part = "morning" if now.hour < 11 else "afternoon" if now.hour < 16 else "evening"
         intro = f"{site['name_ne']}। अहिलेका मुख्य समाचार।" if ne else f"This is {site['name']}. Here are the top stories this {part}."
@@ -620,7 +644,22 @@ def narration(cfg, kind, stories, now, narrate="ai", detail_chars=450):
     return intro, lines, outro
 
 
-INTRO_SHORT = 1.0               # seconds of cover before a short video's first headline
+COVER = 3.0                     # seconds the cover stays while the voice already reads the first headline
+VOICE_AT = 0.05                 # when the voice starts
+
+
+def lengths(voices, intro):
+    """How long each part lasts, from its voice's length: the opening, the stories, the
+    goodbye. With no spoken intro the first story starts on the cover, and its time is
+    shared between the cover and its own screen."""
+    stories = [max(6.0, v + 1.2) for v in voices[1:-1]]
+    if intro or not stories:
+        first = max(3.2, voices[0] + 0.8)
+    else:
+        whole = max(5.0, voices[1] + 0.8)
+        first = min(COVER, whole * 0.6)
+        stories[0] = whole - first
+    return [first] + stories + [max(3.5, voices[-1] + 0.8)]
 
 
 def estimate_seconds(cfg, stories, narrate="ai", detail_chars=450, now=None):
@@ -628,8 +667,7 @@ def estimate_seconds(cfg, stories, narrate="ai", detail_chars=450, now=None):
     now = now or datetime.now(ZoneInfo(cfg["site"]["timezone"]))
     intro_t, lines, outro_t = narration(cfg, "bulletin", stories, now, narrate, detail_chars)
     talk = lambda t: len(t if isinstance(t, str) else " ".join(t)) / CHARS_PER_SECOND    # noqa: E731
-    return ((max(3.2, talk(intro_t) + 1.3) if intro_t else INTRO_SHORT) + sum(max(6.0, talk(t) + 1.7) for t in lines)
-            + max(3.5, talk(outro_t) + 1.3))
+    return sum(lengths([talk(t) + 0.5 for t in [intro_t] + lines + [outro_t]], intro_t))
 
 
 def cover_photo(cfg, stories):
@@ -670,16 +708,15 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", det
             engine = speak(text, "ne" if has_devanagari(words) else "en", cfg, p, log)   # the voice for the script
             voices.append(read_wav(p))
         log(f"  voice: {engine}")
-        durs = [max(3.2, len(voices[0]) / SR + 0.8) if intro_t else INTRO_SHORT]
-        durs += [max(6.0, len(v) / SR + 1.2) for v in voices[1:-1]]
-        durs += [max(3.5, len(voices[-1]) / SR + 0.8)]
+        durs = lengths([len(v) / SR for v in voices], intro_t)
         total = sum(durs)
         # the sound track
         mix = music_bed(total + 1) * (0.55 if cfg["video"]["music"] else 0)
         speech = np.zeros_like(mix)
         start = 0.0
         for i, (v, dur) in enumerate(zip(voices, durs)):
-            s = int((start + (0.5 if i else 0.7)) * SR)
+            first = i == (0 if intro_t else 1)                  # the first voice: at once, on the cover
+            s = int((VOICE_AT if first else start + 0.5) * SR)
             speech[s:s + len(v)] += v[:len(speech) - s]
             if i:
                 w = whoosh()
@@ -703,6 +740,9 @@ def make(cfg, kind, stories, out_dir, log=print, sources=None, narrate="ai", det
             r = Renderer(cfg, fmt, kind, stories, now, sources)
             segs, start = [], 0.0
             segs.append({"type": "intro", "start": 0, "dur": durs[0], "layer": r.intro_layer(total, pic, credit)})
+            if not intro_t and lines:                            # the headline's share of what the voice reads first
+                said = lines[0] if isinstance(lines[0], list) else [lines[0]]
+                segs[0]["read"] = (VOICE_AT, len(voices[1]) / SR * len(said[0]) / sum(map(len, said)))
             start = durs[0]
             for i, (s, dur) in enumerate(zip(stories, durs[1:-1]), 1):
                 segs.append({"type": "story", "start": start, "dur": dur, "story": s, "wipe_in": True,
