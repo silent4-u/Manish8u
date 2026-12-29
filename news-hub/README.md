@@ -9,14 +9,14 @@ A news website that runs itself. Every 15 minutes it:
    disaster & weather, sports, technology, health and entertainment. It uses
    English and Nepali keywords, or Claude when an API key is set. Claude also
    writes a short summary in English and Nepali for each story.
-3. **Posts the news in digests** to Facebook and Instagram. At 06:30, 16:00,
-   19:30 and 21:00 Nepal time (`digest.times`), 3 or 4 of the stories that at
-   least two different outlets carry go out as a short Nepali video (a Reel
+3. **Posts the news in digests** to Facebook and Instagram. Thirteen times a
+   day (`digest.times`), 3 or 4 of the stories that at least two different
+   outlets carry go out as a short Nepali video (a Reel
    of about 35 seconds, the headlines read aloud). If the video fails, they go out as one photo: a
    numbered list of headlines, each with a short detail. The post's text has
    each story's headline and detail, short and clear. From today's news only,
-   none overnight. With the two full videos that makes 6 videos a day, as many
-   as Facebook shows people (`config.yaml` has the numbers). Settings: `digest:` and `cards:` in
+   none overnight. `config.yaml` has what is known about how many videos a day
+   Facebook shows people. Settings: `digest:` and `cards:` in
    `config.yaml` (`digest.format: photo` for photos; `digest.enabled: false`
    posts each story as its own card).
 4. **Posts breaking news immediately**, as the same kind of post marked
