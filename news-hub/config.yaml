@@ -66,16 +66,46 @@ categories:
 # Stories about Nepal from world sources are moved to the Nepal section, and
 # stories from Nepali outlets that name another country (and no Nepali place)
 # go to World.
-nepal_words: [nepal, kathmandu, pokhara, lalitpur, bhaktapur, biratnagar, birgunj, everest, himalaya, terai,
-              नेपाल, काठमाडौं, पोखरा, ललितपुर, भक्तपुर, विराटनगर, वीरगञ्ज, सगरमाथा, हिमाल, तराई]
+nepal_words: [nepal, kathmandu, pokhara, lalitpur, bhaktapur, biratnagar, birgunj, everest, himalaya, terai, नेपाल,
+              काठमाडौं, पोखरा, ललितपुर, भक्तपुर, विराटनगर, वीरगञ्ज, सगरमाथा, हिमाल, तराई, काठमाडौँ, ताप्लेजुङ, पाँचथर,
+              इलाम, झापा, मोरङ, सुनसरी, धनकुटा, तेह्रथुम, तेहथुम, संखुवासभा, सङ्खुवासभा, भोजपुर, सोलुखुम्बु,
+              ओखलढुङ्गा, ओखलढुंगा, खोटाङ, उदयपुर, सप्तरी, सिराहा, धनुषा, महोत्तरी, सर्लाही, रौतहट, बारामा, बाराको,
+              पर्सामा, पर्साको, सिन्धुली, रामेछाप, दोलखा, सिन्धुपाल्चोक, काभ्रे, नुवाकोट, रसुवा, धादिङ, मकवानपुर,
+              चितवन, गोरखा, लमजुङ, तनहुँ, स्याङ्जा, कास्की, मनाङ, मुस्ताङ, म्याग्दी, बागलुङ, नवलपरासी, नवलपुर,
+              रुपन्देही, कपिलवस्तु, पाल्पा, अर्घाखाँची, गुल्मी, प्युठान, रोल्पा, रुकुम, दाङ, बाँके, बर्दिया, सल्यान,
+              जाजरकोट, दैलेख, सुर्खेत, कालिकोट, जुम्ला, डोल्पा, हुम्ला, मुगु, बाजुरा, बझाङ, अछाम, डोटी, कैलाली,
+              कञ्चनपुर, डडेल्धुरा, बैतडी, दार्चुला, कोशी, मधेश, बागमती, गण्डकी, लुम्बिनी, कर्णाली, सुदूरपश्चिम, बुटवल,
+              धरान, इटहरी, जनकपुर, नेपालगञ्ज, नेपालगन्ज, धनगढी, हेटौंडा, हेटौँडा, घोराही, तुलसीपुर, भैरहवा, वीरगन्ज,
+              सिंहदरबार, माइतीघर, त्रिशूली]
 foreign_words: [india, china, pakistan, bangladesh, sri lanka, bhutan, afghanistan, indonesia, japan, korea, russia,
                 ukraine, israel, gaza, iran, iraq, syria, saudi, qatar, uae, dubai, yemen, turkey, egypt, europe, uk,
                 britain, france, germany, spain, italy, america, united states, us president, canada, australia,
-                brazil, mexico, peru, africa, myanmar, thailand, malaysia, philippines, vietnam,
-                भारत, चीनको, चीनले, चीनमा, चिनियाँ, पाकिस्तान, बंगलादेश, श्रीलंका, भुटान, अफगानिस्तान, इन्डोनेसिया,
-                जापान, कोरिया, रुसको, रुसले, रुसमा, रुसी, युक्रेन, इजरायल, गाजामा, गाजाको, गाजाले, इरान, इराक, सिरिया, साउदी, कतार, युएई, दुबई, यमन, टर्की, इजिप्ट, युरोप,
-                बेलायत, फ्रान्स, जर्मनी, स्पेन, इटाली, अमेरिका, क्यानडा, अष्ट्रेलिया, ब्राजिल, मेक्सिको, पेरु, अफ्रिका,
-                म्यानमार, थाइल्यान्ड, मलेसिया, फिलिपिन्स, भियतनाम]
+                brazil, mexico, peru, africa, myanmar, thailand, malaysia, philippines, vietnam, भारत, चीनको, चीनले,
+                चीनमा, चिनियाँ, पाकिस्तान, बंगलादेश, श्रीलंका, भुटान, अफगानिस्तान, इन्डोनेसिया, जापान, कोरिया, रुसको,
+                रुसले, रुसमा, रुसी, युक्रेन, इजरायल, गाजामा, गाजाको, गाजाले, इरान, इराक, सिरिया, साउदी, कतार, युएई,
+                दुबई, यमन, टर्की, इजिप्ट, युरोप, बेलायत, फ्रान्स, जर्मनी, स्पेन, इटाली, अमेरिका, क्यानडा, अष्ट्रेलिया,
+                ब्राजिल, मेक्सिको, पेरु, अफ्रिका, म्यानमार, थाइल्यान्ड, मलेसिया, फिलिपिन्स, भियतनाम, kashmir, delhi,
+                mumbai, tibet, beijing, hong kong, taiwan, mongolia, maldives, afghan, singapore, cambodia, laos,
+                palestinian, hamas, hezbollah, houthi, lebanon, beirut, jordan, kuwait, bahrain, oman, norway, sweden,
+                finland, denmark, netherlands, belgium, poland, portugal, switzerland, austria, hungary, romania,
+                serbia, croatia, bulgaria, greece, ireland, iceland, scotland, belarus, georgia, armenia, azerbaijan,
+                nato, nigeria, kenya, ethiopia, sudan, somalia, congo, mozambique, zimbabwe, uganda, rwanda, tanzania,
+                cameroon, morocco, algeria, tunisia, libya, ghana, cuba, havana, venezuela, colombia, ecuador,
+                argentina, paraguay, uruguay, bolivia, chile, haiti, jamaica, new zealand, fiji, papua, queensland,
+                washington, london, paris, moscow, tokyo, काश्मिर, कश्मिर, कश्मीर, दिल्ली, मुम्बई, मणिपुर, तिब्बत,
+                बेइजिङ, बेइजिङ्ग, हङकङ, ताइवान, मंगोलिया, मङ्गोलिया, माल्दिभ्स, अफगान, ताजिकिस्तान, कजाकस्तान,
+                कजाखस्तान, उज्बेकिस्तान, सिंगापुर, सिङ्गापुर, कम्बोडिया, लाओस, ब्रुनाई, टर्किये, टर्किए, तुर्की,
+                प्यालेस्टाइन, प्यालेस्टिनी, हमास, हिजबुल्लाह, हुथी, लेबनान, बेरुत, जोर्डन, कुवेत, बहराइन, ओमान, इजराय,
+                इज्राय, गाजाप, नर्वे, स्विडेन, फिनल्यान्ड, फिनल्याण्ड, डेनमार्क, नेदरल्यान्ड, नेदरल्याण्ड, बेल्जियम,
+                पोल्यान्ड, पोल्याण्ड, पोर्चुगल, स्विट्जरल्यान्ड, स्विट्जरल्याण्ड, अस्ट्रिया, हंगेरी, हङ्गेरी,
+                रोमानिया, सर्बिया, क्रोएसिया, बुल्गेरिया, ग्रीसमा, ग्रीसको, ग्रीसले, आयरल्यान्ड, आयरल्याण्ड,
+                आइसल्यान्ड, आइसल्याण्ड, स्कटल्यान्ड, स्लोभाकिया, स्लोभेनिया, अल्बानिया, कोसोभो, बोस्निया, बेलारुस,
+                मोल्दोभा, एस्टोनिया, लाटभिया, लिथुआनिया, जर्जिया, आर्मेनिया, अजरबैजान, युरोपेली, नेटो, मस्को, लन्डन,
+                पेरिस, वासिङ्टन, वासिङटन, न्युयोर्क, क्यालिफोर्निया, टोकियो, नाइजेरिया, केन्या, इथियोपिया, सुडान,
+                सोमालिया, कंगो, कङ्गो, मोजाम्बिक, जिम्बावे, युगान्डा, युगाण्डा, रुवान्डा, तान्जानिया, क्यामरुन,
+                मोरक्को, अल्जेरिया, ट्युनिसिया, लिबिया, सेनेगल, मडागास्कर, क्युबा, हभाना, भेनेजुएला, कोलम्बिया,
+                इक्वेडर, अर्जेन्टिना, पाराग्वे, उरुग्वे, बोलिभिया, हाइटी, जमैका, ग्वाटेमाला, होन्डुरस, निकारागुवा,
+                डोमिनिकन, चिलीमा, चिलीको, चिलीले, पनामाको, न्युजिल्यान्ड, न्युजिल्याण्ड, फिजीमा, पपुवा, क्विन्सल्यान्ड]
 
 # Well-known people worldwide: a story naming one (what they said or did, as two outlets
 # report it) is world news and is moved up in the digests and bulletins (at most two a
