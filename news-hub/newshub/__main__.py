@@ -303,8 +303,26 @@ def mix(items, cfg, key=lambda x: x):
     return out
 
 
+def digest_wait(g, state, now):
+    """None when a digest may go out now, else when the next one may ("16:00"). With
+    digest.times, one at each time (the first run up to window_minutes after it);
+    without, one every every_minutes."""
+    last = datetime.fromisoformat(state["digest_times"][-1]) if state["digest_times"] else None
+    if not g.get("times"):
+        nxt = last + timedelta(minutes=g["every_minutes"]) if last else now
+        return None if now >= nxt else f"{nxt:%H:%M}"
+    for hhmm in g["times"]:
+        h, m = map(int, hhmm.split(":"))
+        slot = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if now < slot:
+            return hhmm
+        if now - slot <= timedelta(minutes=g.get("window_minutes", 90)) and (last is None or last < slot):
+            return None
+    return f"{g['times'][0]} tomorrow"
+
+
 def digest_step(clusters, cfg, state, now, dry_run, quiet):
-    """Several newly confirmed stories in one post, at most every digest.every_minutes:
+    """Several newly confirmed stories in one post, at the times of digest.times:
     from min_stories to max_stories stories, Nepal first, the newest first. With
     digest.format "video", a short video reading the headlines (a Reel: at most 90 s);
     otherwise, or when the video fails, one photo listing them."""
@@ -316,11 +334,10 @@ def digest_step(clusters, cfg, state, now, dry_run, quiet):
     if sum(1 for t in times if t.startswith(now.strftime("%Y-%m-%d"))) >= g["max_per_day"]:
         print("  digest: today's limit reached")
         return
-    if times:
-        nxt = datetime.fromisoformat(times[-1]) + timedelta(minutes=g["every_minutes"])
-        if now < nxt:
-            print(f"  digest: {len(clusters)} new stories waiting; the next digest from {nxt:%H:%M}")
-            return
+    wait = digest_wait(g, state, now)
+    if wait:
+        print(f"  digest: {len(clusters)} new stories waiting; the next digest from {wait}")
+        return
     lang = c["language"]
     picks = [(lead, cl) for cl in clusters for lead in [card_lead(cl, cfg, lang, True)[0]] if lead]
     picks.sort(key=lambda p: len(p[1]["sources"]), reverse=True)   # the story most outlets carry first: the talk of the day

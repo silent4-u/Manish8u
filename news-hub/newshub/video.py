@@ -611,9 +611,7 @@ def narration(cfg, kind, stories, now, narrate="ai", detail_chars=450):
             summ = ""
         lines.append([title.rstrip(".") + ".", summ] if summ else [title.rstrip(".") + "."])
     if narrate == "titles":         # short: a long goodbye is where people swipe away
-        every = round(cfg.get("digest", {}).get("every_minutes", 120) / 60)     # a reason to follow, and a true one
-        words = {1: "हरेक घण्टा", 2: "हरेक दुई घण्टामा", 3: "हरेक तीन घण्टामा"}.get(every, "दिनभर")
-        outro = f"{words} नयाँ समाचार। न्युज बेल फलो गर्नुहोस्।" if ne else f"New stories all day. Follow {site['name']}."
+        outro = "दिनभर ताजा समाचार। न्युज बेल फलो गर्नुहोस्।" if ne else f"New stories all day. Follow {site['name']}."
     elif website(cfg):
         outro = "थप समाचारका लागि हाम्रो वेबसाइट हेर्नुहोस्।" if ne else f"For more news, visit {site['name']} online."
     else:

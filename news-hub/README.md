@@ -9,13 +9,14 @@ A news website that runs itself. Every 15 minutes it:
    disaster & weather, sports, technology, health and entertainment. It uses
    English and Nepali keywords, or Claude when an API key is set. Claude also
    writes a short summary in English and Nepali for each story.
-3. **Posts the news in digests** to Facebook and Instagram. About every two
-   hours, the stories that at least two different outlets now carry, 3 to 10
-   of them, go out as a short Nepali video (a Reel of about a minute, the
-   headlines read aloud). If the video fails, they go out as one photo: a
+3. **Posts the news in digests** to Facebook and Instagram. Thirteen times a
+   day (`digest.times`), 3 or 4 of the stories that at least two different
+   outlets carry go out as a short Nepali video (a Reel
+   of about 35 seconds, the headlines read aloud). If the video fails, they go out as one photo: a
    numbered list of headlines, each with a short detail. The post's text has
-   each story's headline and detail, short and clear. At most 8 digests a day,
-   from today's news only, none overnight. Settings: `digest:` and `cards:` in
+   each story's headline and detail, short and clear. From today's news only,
+   none overnight. `config.yaml` has what is known about how many videos a day
+   Facebook shows people. Settings: `digest:` and `cards:` in
    `config.yaml` (`digest.format: photo` for photos; `digest.enabled: false`
    posts each story as its own card).
 4. **Posts breaking news immediately**, as the same kind of post marked
@@ -24,7 +25,7 @@ A news website that runs itself. Every 15 minutes it:
 5. **Posts government and party notices** from the offices' and parties' own
    websites, as cards labelled सरकारी सूचना or पार्टी विज्ञप्ति that name who
    issued them ("Government and party notices" below).
-6. **Makes two full news videos a day**, at 12:00 and 18:00 Nepal time, 5 to
+6. **Makes two full news videos a day**, at 14:00 and 18:00 Nepal time, 5 to
    8 minutes long. Each gathers today's news since the last one, never
    repeating a story, and the voice reads each story's headline and its detail
    in full (`bulletins.narrate: full`). Stories are added until the video is
