@@ -235,7 +235,8 @@ emergency:
   not_words: [पीडित, प्रभावित, पुनर्स्थापना, पुनःस्थापना, पुनर्निर्माण, पुनर्वास, राहत, बीमा, अनुदान, क्षतिपूर्ति,
               दाबी, प्रस्ताव, संकल्प, जोखिम, विश्लेषक, अलपत्र, अझै, सम्झना, वार्षिकी, स्मृति, बैठक, छलफल,
               निर्देशन, माग, नेप्से, सेयर, बजेट, अर्थ समाचार, महिनापछि, वर्षपछि, परिवारलाई, हस्तान्तरण, पहिचान,
-              बुझाइ, बाहेक, रोकथाम, संलग्नता, प्रतिवेदन, छानबिन, victims, relief, rebuild, reconstruction, insurance,
+              बुझाइ, बाहेक, रोकथाम, संलग्नता, प्रतिवेदन, छानबिन, बाढीपछि,
+              उत्पादन, अनिश्चित, victims, relief, rebuild, reconstruction, insurance,
               anniversary, risk, warns, aid, compensation, recovery, survivors]
   max_per_day: 3          # breaking posts a day found by words (USGS and GDACS alerts aren't limited);
                           # the rest go into the next digest. Many "breaking" photos a day lower the reach.
