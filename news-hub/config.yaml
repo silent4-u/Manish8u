@@ -92,7 +92,7 @@ foreign_words: [india, china, pakistan, bangladesh, sri lanka, bhutan, afghanist
                 nato, nigeria, kenya, ethiopia, sudan, somalia, congo, mozambique, zimbabwe, uganda, rwanda, tanzania,
                 cameroon, morocco, algeria, tunisia, libya, ghana, cuba, havana, venezuela, colombia, ecuador,
                 argentina, paraguay, uruguay, bolivia, chile, haiti, jamaica, new zealand, fiji, papua, queensland,
-                washington, london, paris, moscow, tokyo, काश्मिर, कश्मिर, कश्मीर, दिल्ली, मुम्बई, मणिपुर, तिब्बत,
+                washington, london, paris, moscow, tokyo, काश्मिर, काश्मीर, कश्मिर, कश्मीर, दिल्ली, मुम्बई, मणिपुर, तिब्बत,
                 बेइजिङ, बेइजिङ्ग, हङकङ, ताइवान, मंगोलिया, मङ्गोलिया, माल्दिभ्स, अफगान, ताजिकिस्तान, कजाकस्तान,
                 कजाखस्तान, उज्बेकिस्तान, सिंगापुर, सिङ्गापुर, कम्बोडिया, लाओस, ब्रुनाई, टर्किये, टर्किए, तुर्की,
                 प्यालेस्टाइन, प्यालेस्टिनी, हमास, हिजबुल्लाह, हुथी, लेबनान, बेरुत, जोर्डन, कुवेत, बहराइन, ओमान, इजराय,
@@ -236,8 +236,12 @@ emergency:
               दाबी, प्रस्ताव, संकल्प, जोखिम, विश्लेषक, अलपत्र, अझै, सम्झना, वार्षिकी, स्मृति, बैठक, छलफल,
               निर्देशन, माग, नेप्से, सेयर, बजेट, अर्थ समाचार, महिनापछि, वर्षपछि, परिवारलाई, हस्तान्तरण, पहिचान,
               बुझाइ, बाहेक, रोकथाम, संलग्नता, प्रतिवेदन, छानबिन, बाढीपछि,
-              उत्पादन, अनिश्चित, victims, relief, rebuild, reconstruction, insurance,
+              उत्पादन, अनिश्चित, विस्फोटक+फेला, विस्फोटक+बरामद,
+              अध्यादेश, सांसद, मुद्दा, संरक्षण, victims, relief, rebuild, reconstruction, insurance,
               anniversary, risk, warns, aid, compensation, recovery, survivors]
+  # A big disaster stays in the news for months. Name it here once it is a few days old, and
+  # no headline about it is breaking news any more, unless it says "again" (फेरि).
+  old_events: [भोटेको+बाढी, रसुवा+बाढी]      # the Bhotekoshi flood of 2026, in both spellings
   max_per_day: 3          # breaking posts a day found by words (USGS and GDACS alerts aren't limited);
                           # the rest go into the next digest. Many "breaking" photos a day lower the reach.
   max_world_per_day: 1    # how many of them may be world news, so that Nepal's always have room
