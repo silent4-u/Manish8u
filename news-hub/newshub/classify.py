@@ -74,6 +74,8 @@ def emergency_signal(it, cfg):
     if it.get("ai", {}).get("emergency") is False:
         return None
     title = norm(it["title"])
+    if any(has_word(title, w) for w in e.get("old_events", [])) and not any(has_word(title, w) for w in ("फेरि", "again")):
+        return None                                     # still in the news, but not new
     hits = [w for w in e["words"] if has_word(title, w)]
     if hits and not any(has_word(title, w) for w in e.get("not_words", [])):   # not an aftermath story
         return "words: " + ", ".join(hits[:3])
