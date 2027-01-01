@@ -156,4 +156,8 @@ jobs:
         run: |
           wait=$(( 900 - ($(date +%s) - RUN_START) ))
           if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
-          gh workflow run news-hub.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f bulletin=false -f publish=true
+          for try in 1 2 3 4 5 6; do       # one refused request would stop News Bell for hours
+            gh workflow run news-hub.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f bulletin=false -f publish=true && exit 0
+            echo "Could not start the next run (try $try)"; sleep $((try * 20))
+          done
+          exit 1

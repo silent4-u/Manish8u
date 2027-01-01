@@ -48,6 +48,8 @@ def load_state():
     state.setdefault("stats", [])          # follower counts, one row a day (stats.py)
     state.setdefault("views_seen", {})     # Facebook video id -> views at the last check
     state.setdefault("views_by_day", {})   # views gained by all videos, by Nepal day
+    state.setdefault("fb_videos", [])      # when videos went to Facebook (ISO)
+    state.setdefault("not_on_fb", [])      # ids of stories in digests that went to Instagram only
     state.setdefault("ig_queue", [])       # Reels waiting for Instagram: served from the site first
     return state
 
@@ -56,6 +58,7 @@ def save_state(state):
     state["posts"] = state["posts"][-300:]
     state["alerted"] = state["alerted"][-500:]
     state["stats"] = state["stats"][-400:]
+    state["fb_videos"], state["not_on_fb"] = state["fb_videos"][-60:], state["not_on_fb"][-400:]
     state["breaking_log"] = state["breaking_log"][-100:]
     state["bulletins"] = state["bulletins"][-100:]
     state["carded"] = state["carded"][-1000:]

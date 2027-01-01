@@ -10,7 +10,9 @@ import os
 import shutil
 import subprocess
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -167,6 +169,31 @@ def fb_cover(video_id, video, tok, cfg):
     return f", cover not set ({why})"
 
 
+def facebook_day(now):
+    """When Facebook's present day began: it shows only the first few videos of a day, and
+    its day seems to start at midnight in California (13:45 in Nepal, 12:45 in summer)."""
+    return now.astimezone(ZoneInfo("America/Los_Angeles")).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def facebook_turn(cfg, state, now, hhmm=None):
+    """Whether the video due at hhmm (Nepal time) goes to Facebook too. At most
+    publish.facebook.videos_per_day do: those of video_times, and another one only when
+    there is room left beside the video_times still to come."""
+    f = cfg["publish"]["facebook"]
+    limit, times = f.get("videos_per_day"), f.get("video_times") or []
+    if not limit:
+        return True
+    start = facebook_day(now)
+    left = limit - sum(datetime.fromisoformat(t) >= start for t in state["fb_videos"])
+    coming = 0
+    for t in times:
+        h, m = map(int, t.split(":"))
+        at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        at += timedelta(days=at <= now)
+        coming += at < start + timedelta(days=1)
+    return left > 0 and (hhmm in times or left > coming)
+
+
 def facebook_video(post, video, cfg, state):
     """A video on the Facebook Page as an ordinary video post: for videos longer than a
     Reel. Sent in pieces (Facebook's chunked upload): a long video is too big for one
@@ -197,6 +224,7 @@ def facebook_video(post, video, cfg, state):
         "upload_phase": "finish", "upload_session_id": session, "title": fb_title(post["title"]),
         "description": post["caption"], "access_token": tok})
     post["_fb_video_id"] = s["video_id"]            # its address is reused for Instagram
+    state["fb_videos"].append(datetime.now(timezone.utc).isoformat())      # counts toward the day's first few
     return f"Facebook video {s['video_id']}" + fb_cover(s["video_id"], video, tok, cfg)
 
 
@@ -223,6 +251,7 @@ def facebook(post, video, cfg, state):
         "upload_phase": "finish", "video_id": start["video_id"], "video_state": "PUBLISHED",
         "description": post["caption"], "access_token": tok}), "Facebook reel publish")
     post["_fb_video_id"] = start["video_id"]        # its address is reused for Instagram
+    state["fb_videos"].append(datetime.now(timezone.utc).isoformat())      # counts toward the day's first few
     return f"Facebook reel {start['video_id']}" + fb_cover(start["video_id"], video, tok, cfg)
 
 
@@ -504,6 +533,9 @@ def send(platforms, post, media, kind, cfg, state, dry_run, log):
     results = []
     for name, fn in platforms.items():
         if not cfg["publish"].get(name, {}).get("enabled"):
+            continue
+        if name in post.get("_not_on", ()):
+            log(f"  {name}: not this one (it shows only the day's first few videos)")
             continue
         if dry_run:
             log(f"  [dry run] {name}: {post['title'][:70]} | {kind}: {Path(media).name if media else 'none'}")
