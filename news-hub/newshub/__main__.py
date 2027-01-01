@@ -164,7 +164,7 @@ def card_post(s, cluster, cfg, lang):
 
 
 def breaking_region(stories):
-    return "nepal" if any(s["region"] == "nepal" for s in stories) else "world"
+    return "nepal" if sum(s["region"] == "nepal" for s in stories) * 2 > len(stories) else "world"
 
 
 def breaking_no(stories, cfg, state, now=None):
@@ -321,7 +321,12 @@ def digest_wait(g, state, now):
     return f"{g['times'][0]} tomorrow"
 
 
-def digest_step(clusters, cfg, state, now, dry_run, quiet):
+def slot_now(times, now):
+    """The time of the list that was last reached today ("14:45"), or None."""
+    return max((t for t in times or [] if t <= now.strftime("%H:%M")), default=None)
+
+
+def digest_step(clusters, cfg, state, now, dry_run, quiet, on_facebook=True):
     """Several newly confirmed stories in one post, at the times of digest.times:
     from min_stories to max_stories stories, Nepal first, the newest first. With
     digest.format "video", a short video reading the headlines (a Reel: at most 90 s);
@@ -357,6 +362,8 @@ def digest_step(clusters, cfg, state, now, dry_run, quiet):
     print(f"  digest of {len(leads)} stories{' (video)' if videos else ''}: "
           + " | ".join(s["title"][:40] for s in leads[:3]))
     post = digest_post(leads, cfg, lang, now)
+    if not on_facebook:
+        post["_not_on"] = ("facebook",)
     if videos:
         res = publish.publish(post, videos, cfg, state, dry_run=dry_run)
     else:                                               # a photo: digests as photos, or the video failed
@@ -367,7 +374,12 @@ def digest_step(clusters, cfg, state, now, dry_run, quiet):
         print("  digest not posted anywhere: tried again next run")
         return
     for _, cl in picks:
-        state["carded"] += [s["id"] for s in cl["stories"]]
+        ids = [s["id"] for s in cl["stories"]]
+        state["carded"] += ids
+        if on_facebook:                                 # a story Instagram alone had may still go to Facebook
+            state["not_on_fb"] = [i for i in state["not_on_fb"] if i not in ids]
+        else:
+            state["not_on_fb"] += ids
     state["digest_times"].append(now.isoformat())
 
 
@@ -387,8 +399,11 @@ def cards_step(items, cfg, state, now, dry_run):
     posted, pending = 0, []
     clusters = verified(items, c["max_age_hours"], c["min_sources"], ZoneInfo(cfg["site"]["timezone"]))
     clusters.sort(key=lambda cl: any(s["region"] == "nepal" for s in cl["stories"]), reverse=True)  # Nepal first
+    fb_turn = publish.facebook_turn(cfg, state, now, slot_now(cfg.get("digest", {}).get("times"), now))
     for cl in clusters:
         if any(s["id"] in state["carded"] for s in cl["stories"]):
+            if digest_on and fb_turn and all(s["id"] in state["not_on_fb"] for s in cl["stories"] if s["id"] in state["carded"]):
+                pending.append(cl)                      # Facebook's few videos choose from all of the day's stories
             continue
         breaking = any(s.get("signal") for s in cl["stories"]) and not breaking_no(cl["stories"], cfg, state, now)
         if digest_on and not breaking:
@@ -414,7 +429,7 @@ def cards_step(items, cfg, state, now, dry_run):
         if posted >= c["per_run"]:
             break
     if digest_on:
-        digest_step(pending, cfg, state, now, dry_run, quiet)
+        digest_step(pending, cfg, state, now, dry_run, quiet, fb_turn)
     elif not posted:
         print("  no new card this run")
 
@@ -541,12 +556,16 @@ def run(args):
             print(f"Bulletin {slot}: {len(stories)} stories")
             videos = make_video(cfg, "bulletin", stories, narrate=b.get("narrate", "ai"),
                                 detail_chars=b.get("detail_chars", 450), crf=b.get("crf"))
-            res = publish.publish(bulletin_post(stories, cfg, now), videos, cfg, state, dry_run=not args.publish)
+            post = bulletin_post(stories, cfg, now)
+            if videos and not publish.facebook_turn(cfg, state, now, slot[-5:]):
+                post["_not_on"] = ("facebook",)
+            res = publish.publish(post, videos, cfg, state, dry_run=not args.publish)
             if publish.failed(res):                     # retried by the next run inside the bulletin's window
                 print("  bulletin not posted anywhere: tried again next run")
             else:
                 state["bulletins"].append(slot)
-                state["bulletined"] += [s["id"] for s in stories]
+                if "_not_on" not in post:               # one Facebook didn't get: its stories may be in the next
+                    state["bulletined"] += [s["id"] for s in stories]
 
     print("Website:")
     site.build(items, cfg, site.copy_videos(DATA / "videos"))

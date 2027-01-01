@@ -46,6 +46,9 @@ def famous(it, cfg):
     return any(has_word(text, w) for w in cfg.get("famous", []))
 
 
+HIMALAYA = ("himalaya", "हिमाल")      # India's and Pakistan's too: with a country named, they don't make it Nepal
+
+
 def region(it, cfg):
     """Nepal or world. A story naming a Nepali place is Nepal news, wherever it was
     published. A story from a Nepali outlet is too, unless it names another country
@@ -54,9 +57,10 @@ def region(it, cfg):
     if it.get("issuer"):                    # a Nepali office's or party's own notice
         return feed
     text = norm(it["title"] + " " + it["summary"])
-    if any(has_word(text, w) for w in cfg["nepal_words"]):
+    abroad = any(has_word(text, w) for w in cfg.get("foreign_words", []) + cfg.get("famous", []))
+    if any(has_word(text, w) for w in cfg["nepal_words"] if not (abroad and w in HIMALAYA)):
         return "nepal"
-    if feed == "nepal" and not any(has_word(text, w) for w in cfg.get("foreign_words", []) + cfg.get("famous", [])):
+    if feed == "nepal" and not abroad:
         return "nepal"
     return "world"
 

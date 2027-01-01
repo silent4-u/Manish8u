@@ -127,10 +127,10 @@ famous: [elon musk, musk, एलन मस्क, मस्कले, मस्�
 # later ones 3, never more than 11. The noon bulletin was always a later one. (On 22 Dec
 # only 5 were shown; an upload that failed that evening may have counted.)
 #
-# The Page's owner wants 10 to 15 short videos a day all the same: 13 digests, and the two
-# bulletins at 14:00 and 18:00. The day's first 6 after 13:45 are the bulletins and the
-# digests at 14:45, 15:45, 16:45 and 18:45. stats.py shows how each time does: change the
-# times here from what it says. A video posted by hand counts too.
+# The Page's owner wants 10 to 15 short videos a day: 13 digests, and the two bulletins at
+# 14:00 and 18:00. With all 15 on Facebook (29 to 31 Dec) each one shown got fewer views,
+# so since 1 Jan 2027 Facebook gets 6 of them (publish.facebook) and Instagram all.
+# stats.py shows how each time does. A video posted by hand on Facebook counts there too.
 bulletins:
   times: ["14:00", "18:00"]   # Nepal time
   window_minutes: 60      # the first run up to this long after a time makes that bulletin
@@ -309,7 +309,13 @@ publish:
     redirect_uri: "https://silent4-u.github.io/Manish8u/auth.html"   # must match the TikTok app's setting
                        # direct: posted at once (private until TikTok's app audit is passed)
                        # draft:  sent to the TikTok app's inbox; you tap post (no audit needed)
-  facebook: {enabled: true, graph_version: v21.0}      # a Facebook Page: the video as a Reel, plus a link post
+  facebook:               # a Facebook Page: the video as a Reel
+    enabled: true
+    graph_version: v21.0
+    videos_per_day: 6     # it shows only the day's first 6 (see "When to post" above); the rest go to Instagram
+    video_times: ["14:45", "15:45", "16:45", "18:00", "18:45", "20:45"]   # which: five digests and the 18:00
+                          # bulletin. If one is missed, the next other video takes its place. The 14:00
+                          # bulletin averaged 96 views (29-31 Dec), a digest about 200.
   instagram: {enabled: true, graph_version: v21.0,    # the Instagram professional account linked to the Page:
               video_host: pages}                    # Reels are put on the site (GitHub Pages) and fetched from
                                                         # there on the next run: Instagram refuses Facebook's copy
