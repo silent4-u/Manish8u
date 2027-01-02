@@ -173,6 +173,8 @@ def breaking_no(stories, cfg, state, now=None):
     news has a smaller one, so that it can't use up Nepal's). Both ways of posting breaking
     news, the emergency check and the news cards, ask here and log with breaking_done()."""
     e = cfg["emergency"]
+    if e.get("needs_claude") and not any((s.get("ai") or {}).get("emergency") for s in stories):
+        return "not judged an emergency"                # its words alone say so, and they are often wrong
     now = now or datetime.now(ZoneInfo(cfg["site"]["timezone"]))
     for when, _, title in state["breaking_log"]:
         if now - datetime.fromisoformat(when) < timedelta(hours=48) and \
