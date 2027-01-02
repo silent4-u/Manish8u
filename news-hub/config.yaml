@@ -223,6 +223,12 @@ emergency:
   min_sources: 2
   window_hours: 6
   max_age_hours: 3        # only alert on news this fresh
+  # Whether words in a headline are enough for a breaking post. true: Claude must have read
+  # the story and judged it an emergency (ANTHROPIC_API_KEY); without the key only the official
+  # earthquake and disaster alerts are posted as breaking, and the rest goes into the
+  # digests. Of 20 breaking posts found by words from 24 Dec to 2 Jan, 11 weren't new
+  # emergencies, however many words were added below.
+  needs_claude: true
   # A headline with one of these is an emergency; "a+b" needs both words, anywhere in it.
   words: [helicopter+crash, aircraft+crash, हेलिकप्टर+दुर्घटना, हेलिकोप्टर+दुर्घटना, विमान+दुर्घटना, जहाज+दुर्घटना,
           डुङ्गा+पल्ट, भीषण आगलागी, earthquake, tsunami, flood, flash flood, landslide, avalanche, cyclone, wildfire, explosion, blast,
